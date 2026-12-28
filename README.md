@@ -88,6 +88,5 @@ See [CREDITS.md](CREDITS.md).
 
 ## Licence
 
-A licence for the port's own code is still to come. The projects included here keep their own licences:
-ps3recomp in `ps3recomp/LICENSE`, the parts inside it in the folders of `ps3recomp/third_party` and at the top
-of their files, and SDL 3 in `third_party/sdl3/LICENSE.txt`.
+The port's own code is under the [MIT licence](LICENSE). The projects included here keep their own licences; see
+[CREDITS.md](CREDITS.md). None of this covers the game or Sony's software, which are not included.

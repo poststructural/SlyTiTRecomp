@@ -26,9 +26,11 @@ STAMP = (2026, 1, 1, 0, 0, 0)          # every entry gets this time, so the same
 Entry = namedtuple("Entry", "name data source")
 Finding = namedtuple("Finding", "kind path line what")
 
+NOTICES = ("LICENSE.txt", "LICENSE-TotK-Recomp.txt", "LICENSE-SavageWindRecomp.txt")
+
 # (f) The allow list, on names inside the zip. * matches across folders.
 ALLOW = [
-    "Setup.cmd", "README.md", "CREDITS.md", "docs/SETUP.md", "recomplauncher.json",
+    "Setup.cmd", "README.md", "CREDITS.md", "LICENSE", "docs/SETUP.md", "recomplauncher.json",
     "setup/*.py", "setup/*.json", "setup/*.cmd", "setup/*.ps1",
     "port/*",
     "ps3recomp/CMakeLists.txt", "ps3recomp/LICENSE", "ps3recomp/CONTRIBUTORS.md",
@@ -39,6 +41,8 @@ ALLOW = [
     "ps3recomp/third_party/fsr1/*",
     *("ps3recomp/third_party/smaa/" + n for n in ("AreaTex.h", "SearchTex.h", "SMAA.hlsl", "smaa_hlsl.h", "gen_smaa_hlsl.py", "LICENSE.txt")),
     "ps3recomp/third_party/xess/*",
+    # the notices of what libs/video/rsx_vulkan_fsr3.cpp and its neighbour are adapted from; the rest of the folder stays out
+    *("ps3recomp/third_party/fidelityfx_vk/" + n for n in NOTICES),
     "third_party/sdl3/LICENSE.txt", "third_party/sdl3/cmake/*.cmake",
     "third_party/sdl3/include/SDL3/*.h", "third_party/sdl3/lib/*.lib",
 ]
@@ -52,11 +56,12 @@ LEAVE_OUT = [
     "ps3recomp/tools/pkg_extract.py", "port/tools/unpack_pkg.py",      # holds Sony's keys; setup uses RPCS3
     "ps3recomp/*/tests/*", "ps3recomp/tools/test_*.py", "ps3recomp/tools/*/*",
 ]
-REQUIRED = ["Setup.cmd", "README.md", "CREDITS.md", "docs/SETUP.md", "recomplauncher.json",
+REQUIRED = ["Setup.cmd", "README.md", "CREDITS.md", "LICENSE", "docs/SETUP.md", "recomplauncher.json",
             "setup/bootstrap.ps1", "setup/setup_window.py", "setup/common.py",
             "setup/engine.py", "setup/checks.py", "setup/fetch_tools.py", "setup/game_files.py", "setup/translate.py",
             "setup/build.py", "setup/prepare.cmd", "port/CMakeLists.txt", "port/hooks.txt", "ps3recomp/CMakeLists.txt",
-            "third_party/sdl3/lib/SDL3-static.lib"]
+            "third_party/sdl3/lib/SDL3-static.lib",
+            *("ps3recomp/third_party/fidelityfx_vk/" + n for n in NOTICES)]
 
 # The only binary files that may ship: SDL 3.5.0 built as a static library (zlib licence).
 # A rebuilt SDL has another hash: check where it came from, then change it here.
@@ -311,7 +316,7 @@ def disk_files(root, rel, source):
 
 
 RELEASE_LAUNCHER = "setup/recomplauncher.release.json"
-DOCS = ["Setup.cmd", "README.md", "CREDITS.md", "docs/SETUP.md"]
+DOCS = ["Setup.cmd", "README.md", "CREDITS.md", "LICENSE", "docs/SETUP.md"]
 
 
 def collect(root, working_tree=False):
