@@ -1,0 +1,663 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Sly Cooper: Thieves in Time",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your game: Sly Cooper Thieves in Time, US download version (NPUA80875), the .pkg file",
+      "help": "Only the US PlayStation Store version works. Disc copies do not.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "pkg"
+          ]
+        }
+      ],
+      "check": {
+        "ids": [
+          "NPUA80875"
+        ]
+      }
+    },
+    {
+      "id": "rap",
+      "label": "Your licence file (.rap)",
+      "help": "The game's licence, exported from your own PS3.",
+      "role": "other",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "rap"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "firmware",
+      "label": "PS3 firmware (PS3UPDAT.PUP)",
+      "help": "The PS3 system software from Sony's website, version 4.93.",
+      "role": "other",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "pup"
+          ]
+        }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "setup/prepare.cmd"
+    ],
+    "args": [
+      "--prepare",
+      "--game={input:game}",
+      "--rap={input:rap}",
+      "--firmware={input:firmware}",
+      "--progress-lines"
+    ],
+    "options": [
+      {
+        "id": "build_tools_licence",
+        "label": "I accept Microsoft's licence for the C++ build tools",
+        "required": true,
+        "args": [
+          "--accept-build-tools-licence"
+        ],
+        "license": {
+          "name": "Microsoft Visual Studio Build Tools licence",
+          "url": "https://go.microsoft.com/fwlink/?LinkId=2179911"
+        }
+      }
+    ],
+    "label": "Building the game from your copy: 10 to 40 minutes. About 1.4 GB of build tools are downloaded.",
+    "done": [
+      "{install}/Sly4Recomp.exe",
+      "{install}/libsre_image.bin"
+    ],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": [
+      "Sly4Recomp.exe"
+    ],
+    "args": [
+      "--data",
+      "{install}"
+    ],
+    "opens": "game"
+  },
+  "system": {
+    "windows": {
+      "version": "10",
+      "graphics": {
+        "d3d12": "12"
+      }
+    },
+    "minimum": {
+      "os": "Windows 10 or 11, 64-bit",
+      "cpu": "64-bit processor with AVX2 (about 2013 or newer)",
+      "cpu_features": [
+        "avx2"
+      ],
+      "gpu": "A Direct3D 12 graphics card",
+      "ram": "16 GB",
+      "storage": "35 GB free during setup, 18 GB after"
+    },
+    "notes": "Setup needs the internet once."
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{install}/settings.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "mode",
+      "label": "Window mode",
+      "help": "How the game sits on your screen.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "Display/mode": "windowed"
+          }
+        },
+        {
+          "label": "Fullscreen (borderless)",
+          "set": {
+            "Display/mode": "borderless"
+          }
+        }
+      ],
+      "defaults": {
+        "Display/mode": "windowed"
+      }
+    },
+    {
+      "id": "window_size",
+      "label": "Window size",
+      "help": "Only used in windowed mode.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "1280x720",
+          "set": {
+            "Display/window_size": "1280x720"
+          }
+        },
+        {
+          "label": "1600x900",
+          "set": {
+            "Display/window_size": "1600x900"
+          }
+        },
+        {
+          "label": "1920x1080",
+          "set": {
+            "Display/window_size": "1920x1080"
+          }
+        },
+        {
+          "label": "2560x1440",
+          "set": {
+            "Display/window_size": "2560x1440"
+          }
+        }
+      ],
+      "defaults": {
+        "Display/window_size": "1280x720"
+      },
+      "when": {
+        "Display/mode": "windowed"
+      }
+    },
+    {
+      "id": "monitor",
+      "label": "Monitor",
+      "help": "1 is your main display.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "1",
+          "set": {
+            "Display/monitor": "0"
+          }
+        },
+        {
+          "label": "2",
+          "set": {
+            "Display/monitor": "1"
+          }
+        },
+        {
+          "label": "3",
+          "set": {
+            "Display/monitor": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "Display/monitor": "0"
+      }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "help": "Stops tearing.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Display/vsync": "true"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Display/vsync": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "Display/vsync": "true"
+      }
+    },
+    {
+      "id": "fps",
+      "label": "Frame rate",
+      "help": "30 is the console's own.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "30",
+          "set": {
+            "Display/fps": "30"
+          }
+        },
+        {
+          "label": "60",
+          "set": {
+            "Display/fps": "60"
+          }
+        }
+      ],
+      "defaults": {
+        "Display/fps": "30"
+      }
+    },
+    {
+      "id": "fps_counter",
+      "label": "FPS counter",
+      "help": "Shows the frame rate while you play.",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Display/fps_counter": "true"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Display/fps_counter": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "Display/fps_counter": "false"
+      }
+    },
+    {
+      "id": "resolution_scale",
+      "label": "Resolution",
+      "help": "What the game draws at. 1x is the console's own.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "1x",
+          "set": {
+            "Graphics/resolution_scale": "1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "Graphics/resolution_scale": "2"
+          }
+        },
+        {
+          "label": "3x",
+          "set": {
+            "Graphics/resolution_scale": "3"
+          }
+        }
+      ],
+      "defaults": {
+        "Graphics/resolution_scale": "1"
+      }
+    },
+    {
+      "id": "antialiasing",
+      "label": "Edge smoothing",
+      "help": "Auto is the game's own at 1x, and SMAA above that. FXAA is softer.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Auto",
+          "set": {
+            "Graphics/antialiasing": "auto"
+          }
+        },
+        {
+          "label": "SMAA",
+          "set": {
+            "Graphics/antialiasing": "smaa"
+          }
+        },
+        {
+          "label": "FXAA",
+          "set": {
+            "Graphics/antialiasing": "fxaa"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Graphics/antialiasing": "off"
+          }
+        }
+      ],
+      "defaults": {
+        "Graphics/antialiasing": "auto"
+      }
+    },
+    {
+      "id": "soft_shadows",
+      "label": "Soft shadows",
+      "help": "Softer shadow edges than the original. Off draws them as the console did.",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Graphics/soft_shadows": "true"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Graphics/soft_shadows": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "Graphics/soft_shadows": "true"
+      }
+    },
+    {
+      "id": "keys",
+      "label": "Keyboard & Mouse",
+      "help": "Controller buttons are changed in the game: Options, PC, Controls.",
+      "group": "Controls",
+      "bindings": {
+        "separator": "|",
+        "max": 2,
+        "actions": [
+          {
+            "label": "Left Stick Up",
+            "key": "Keyboard/key.left_stick_up"
+          },
+          {
+            "label": "Left Stick Down",
+            "key": "Keyboard/key.left_stick_down"
+          },
+          {
+            "label": "Left Stick Left",
+            "key": "Keyboard/key.left_stick_left"
+          },
+          {
+            "label": "Left Stick Right",
+            "key": "Keyboard/key.left_stick_right"
+          },
+          {
+            "label": "Walk slowly",
+            "key": "Keyboard/key.walk"
+          },
+          {
+            "label": "Cross",
+            "key": "Keyboard/key.cross"
+          },
+          {
+            "label": "Circle",
+            "key": "Keyboard/key.circle"
+          },
+          {
+            "label": "Square",
+            "key": "Keyboard/key.square"
+          },
+          {
+            "label": "Triangle",
+            "key": "Keyboard/key.triangle"
+          },
+          {
+            "label": "L1",
+            "key": "Keyboard/key.l1"
+          },
+          {
+            "label": "R1",
+            "key": "Keyboard/key.r1"
+          },
+          {
+            "label": "L2",
+            "key": "Keyboard/key.l2"
+          },
+          {
+            "label": "R2",
+            "key": "Keyboard/key.r2"
+          },
+          {
+            "label": "L3",
+            "key": "Keyboard/key.l3"
+          },
+          {
+            "label": "R3",
+            "key": "Keyboard/key.r3"
+          },
+          {
+            "label": "Start",
+            "key": "Keyboard/key.start"
+          },
+          {
+            "label": "Select",
+            "key": "Keyboard/key.select"
+          },
+          {
+            "label": "D-Pad Up",
+            "key": "Keyboard/key.up"
+          },
+          {
+            "label": "D-Pad Down",
+            "key": "Keyboard/key.down"
+          },
+          {
+            "label": "D-Pad Left",
+            "key": "Keyboard/key.left"
+          },
+          {
+            "label": "D-Pad Right",
+            "key": "Keyboard/key.right"
+          },
+          {
+            "label": "Right Stick Up",
+            "key": "Keyboard/key.right_stick_up"
+          },
+          {
+            "label": "Right Stick Down",
+            "key": "Keyboard/key.right_stick_down"
+          },
+          {
+            "label": "Right Stick Left",
+            "key": "Keyboard/key.right_stick_left"
+          },
+          {
+            "label": "Right Stick Right",
+            "key": "Keyboard/key.right_stick_right"
+          }
+        ]
+      },
+      "defaults": {
+        "Keyboard/key.left_stick_up": "W",
+        "Keyboard/key.left_stick_down": "S",
+        "Keyboard/key.left_stick_left": "A",
+        "Keyboard/key.left_stick_right": "D",
+        "Keyboard/key.walk": "Ctrl",
+        "Keyboard/key.cross": "Space",
+        "Keyboard/key.circle": "E",
+        "Keyboard/key.square": "Mouse Left|F",
+        "Keyboard/key.triangle": "Mouse Right|T",
+        "Keyboard/key.l1": "Q",
+        "Keyboard/key.r1": "R",
+        "Keyboard/key.l2": "Z",
+        "Keyboard/key.r2": "C",
+        "Keyboard/key.l3": "X",
+        "Keyboard/key.r3": "V",
+        "Keyboard/key.start": "Return|Escape",
+        "Keyboard/key.select": "Tab",
+        "Keyboard/key.up": "Up",
+        "Keyboard/key.down": "Down",
+        "Keyboard/key.left": "Left",
+        "Keyboard/key.right": "Right",
+        "Keyboard/key.right_stick_up": "I",
+        "Keyboard/key.right_stick_down": "K",
+        "Keyboard/key.right_stick_left": "J",
+        "Keyboard/key.right_stick_right": "L"
+      }
+    },
+    {
+      "id": "deadzone",
+      "label": "Stick dead zone",
+      "help": "How far a controller stick moves before the game notices, in percent.",
+      "group": "Controls",
+      "slider": {
+        "key": "Controller/deadzone",
+        "min": 0,
+        "max": 40,
+        "step": 1,
+        "format": "%.0f"
+      },
+      "defaults": {
+        "Controller/deadzone": "8"
+      }
+    },
+    {
+      "id": "motion",
+      "label": "Motion control",
+      "help": "For the scenes that ask you to tilt the controller. The right stick works without a sensor.",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Sensor and right stick",
+          "set": {
+            "Controller/motion": "auto"
+          }
+        },
+        {
+          "label": "Right stick",
+          "set": {
+            "Controller/motion": "stick"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Controller/motion": "off"
+          }
+        }
+      ],
+      "defaults": {
+        "Controller/motion": "auto"
+      }
+    },
+    {
+      "id": "skip_logos",
+      "label": "Skip logos",
+      "help": "Leaves out the Sony and Sanzaru logos at the start. The health warning stays.",
+      "group": "General",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "General/skip_logos": "true"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "General/skip_logos": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "General/skip_logos": "false"
+      }
+    },
+    {
+      "id": "background",
+      "label": "In background",
+      "help": "What the game does while another program is in front.",
+      "group": "General",
+      "choices": [
+        {
+          "label": "Keep running",
+          "set": {
+            "General/background": "run"
+          }
+        },
+        {
+          "label": "No sound",
+          "set": {
+            "General/background": "mute"
+          }
+        },
+        {
+          "label": "Pause",
+          "set": {
+            "General/background": "pause"
+          }
+        }
+      ],
+      "defaults": {
+        "General/background": "run"
+      }
+    },
+    {
+      "id": "console",
+      "label": "Show log window",
+      "help": "Opens a window with the game's log, for finding faults.",
+      "group": "General",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "General/console": "true"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "General/console": "false"
+          }
+        }
+      ],
+      "defaults": {
+        "General/console": "false"
+      },
+      "advanced": true
+    }
+  ],
+  "saves": [
+    "{install}/saves",
+    "{install}/settings.ini",
+    "{install}/gamedata/trophies"
+  ],
+  "folders": {
+    "game": [
+      {
+        "path": "{install}/game"
+      }
+    ],
+    "saves": [
+      {
+        "path": "{install}/saves"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{install}/logs"
+      }
+    ]
+  },
+  "exit_codes": {
+    "0": "ok",
+    "2": "A file is wrong or damaged, or the game could not start. The message above says which.",
+    "3": "This PC cannot run the game or setup, or the drive is full. It needs 64-bit Windows, AVX2, 16 GB of memory and 35 GB free.",
+    "4": "A download failed. Check the internet connection and try again. Setup carries on where it stopped.",
+    "5": "Setup stopped with an error. Try again. The log is setup-work\\logs\\setup.log in the game's folder.",
+    "130": "Setup was stopped. Start it again to carry on."
+  }
+}

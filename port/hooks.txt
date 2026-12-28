@@ -1,0 +1,7 @@
+# The game's functions that the port replaces, for ps3recomp's ppu_lifter.py (--hook): the translated function gets the
+# name func_X_lifted and the port's own func_X is called in its place. One address a line, then # and what it is for.
+# This is the only list. port/tools/hooks.py reads it, checks it against the port's code and translates with it.
+0x0034E4C8  # menu pieces that turn like pages: hold the last pose for the frame between two keys at 60 (port/flip_book.cpp)
+0x003D360C  # the motion sensor as a shake reads it (port/motion.cpp)
+0x00464288  # the motion sensor as tilting reads it (port/motion.cpp)
+0x0060E09C  # start of an edge smoothing worker: no start is lost when two come together (port/smoothing_start.cpp)

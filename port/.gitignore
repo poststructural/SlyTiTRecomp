@@ -1,0 +1,20 @@
+# Lifted code (game and firmware) and build output never live in this folder;
+# these patterns are a second line of defence.
+/build*/
+/recompiled/
+/spu/
+/generated/
+ppu_recomp*
+spu_recomp*
+libsre_recomp*
+libsre_exports*
+*_register.c
+spu_workloads.c
+taskset_policy_bytes.c
+*.elf
+*.bin
+*.prx
+*.sprx
+*.edat
+*.rap
+*.log

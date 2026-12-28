@@ -1,0 +1,2 @@
+# every file stays byte for byte as it is: cmd.exe misreads .cmd files with LF line ends, and setup checks some files
+* -text
