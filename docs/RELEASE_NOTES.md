@@ -14,6 +14,8 @@ No game files are included.
 
 - The Paris prologue has been finished, and the hideout and village in Japan work. No job in Japan or later
   has been played yet, so expect faults there.
+- Some scenes ask you to tilt the controller. That works by script with the right stick, but the motion sensor has
+  not been tried with a real controller. Xbox and PS5 controllers are untested too.
 - Windows only. Setup has been tried on one PC.
 
 **Thank you**

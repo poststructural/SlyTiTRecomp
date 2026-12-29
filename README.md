@@ -48,7 +48,8 @@ Setup does not write into a folder with a `.git` folder in it, so use the zip, n
 - **No job in Japan or later has been played yet.** Expect faults there, and tell us.
 - Drawing at 2x and 3x resolution works. Edge smoothing is the game's own at 1x and SMAA above that;
   you can also choose SMAA, FXAA or off.
-- PS4, PS5 and Xbox controllers are supported. Only a PS4 controller has been tried so far. Keyboard and mouse work.
+- PS4, PS5 and Xbox controllers are supported. Only a PS4 controller has been tried so far, and its
+  motion sensor has not: the right stick does the same job. Keyboard and mouse work.
 - Shadow edges are softer than on the PS3. Turn "Soft Shadows" off to have the original ones.
 - A few things may look different from the PS3. Not all have been compared.
 - Setup has not been tried on a second PC, on Windows 10, or with other graphics cards.
