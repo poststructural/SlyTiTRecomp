@@ -18,6 +18,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Test setup
+        # The runner's own temp folder is a short name with a ~, which setup rightly refuses.
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
         run: python -m unittest discover -s setup/tests
       - name: Make the zip
         shell: bash
