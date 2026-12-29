@@ -329,5 +329,27 @@ class Time(unittest.TestCase):
         self.assertEqual(e.read()[1], "About 37 minutes left")
 
 
+class LauncherLines(unittest.TestCase):
+    """What RecompLauncher reads from --progress-lines."""
+
+    def lines(self, event, style="lines"):
+        import io
+        out = io.StringIO()
+        engine._printer(style, out)(event)
+        return out.getvalue()
+
+    def test_already_built(self):
+        self.assertEqual(self.lines({"type": "done", "exe": "x", "already": True}), "progress 1 Already built\n")
+        self.assertIn("ready", self.lines({"type": "done", "exe": "x", "already": False}))
+
+    def test_wrong_file_names_its_row(self):
+        error = {"type": "error", "message": "Not this one.\nPick another.", "log": None, "input": "firmware"}
+        self.assertEqual(self.lines(error), "wrong-input firmware Not this one. Pick another.\n")
+        self.assertNotIn("wrong-input", self.lines(error, ""))
+
+    def test_other_errors_stay_plain(self):
+        self.assertEqual(self.lines({"type": "error", "message": "Full.", "log": None}), "Full.\n")
+
+
 if __name__ == "__main__":
     unittest.main()

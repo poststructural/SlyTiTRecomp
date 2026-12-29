@@ -265,6 +265,7 @@ class Setup:
         self._stop = threading.Event()
         self._estimate = Estimate()
         self._label = ""
+        self._wrong = None
 
     def cancel(self):
         self._stop.set()
@@ -299,7 +300,10 @@ class Setup:
                 self.ctx.log(f"stopped ({code}): {message}\n{detail}".rstrip())
             except OSError:
                 pass
-        self.emit({"type": "error", "code": code, "message": message, "log": self.log_path})
+        event = {"type": "error", "code": code, "message": message, "log": self.log_path}
+        if self._wrong:
+            event["input"] = next(option for k, _, option in FILES if k == self._wrong)
+        self.emit(event)
         return code
 
     def _forward(self, event):
@@ -348,7 +352,8 @@ class Setup:
         exe, image = os.path.join(ctx.root, EXE), os.path.join(ctx.root, IMAGE)
         game = os.path.join(ctx.root, "game")
 
-        if self.again or not ctx.done(INSTALLED_MARK, version_key()):
+        already = not self.again and ctx.done(INSTALLED_MARK, version_key())
+        if not already:
             if self.steps is None:
                 self.steps = load_steps()
             s = self.steps
@@ -387,7 +392,7 @@ class Setup:
                         "You can delete them later from the setup-work folder.")
 
         self._step(ctx, "tidy", finish)
-        self.emit({"type": "done", "root": ctx.root, "exe": exe})
+        self.emit({"type": "done", "root": ctx.root, "exe": exe, "already": already})
 
     def _check(self, ctx, checks, unpacked):
         saved = remembered(ctx.root)
@@ -407,7 +412,12 @@ class Setup:
                 raise SetupError(f"Pick your {name} first.", BAD_FILES)
             if not os.path.isfile(path):
                 raise SetupError(f"Your {name} is not where it was. Pick it again.", BAD_FILES, detail=path)
-            text = getattr(checks, "check_" + key)(path)
+            try:
+                text = getattr(checks, "check_" + key)(path)
+            except SetupError as e:
+                if e.code == BAD_FILES:
+                    self._wrong = key           # so a launcher can mark that one file
+                raise
             ctx.say(f"Your {name}: {text}")
             ctx.progress((i + 1) / len(FILES))
         tmp = os.path.join(ctx.work, "inputs.json.tmp")
@@ -435,6 +445,10 @@ def _printer(style, out):
             if line == last[0]:
                 return
             last[0] = line
+        elif event["type"] == "error" and style == "lines" and event.get("input"):
+            line = f"wrong-input {event['input']} " + " ".join(event["message"].split())
+        elif event["type"] == "done" and style == "lines" and event.get("already"):
+            line = "progress 1 Already built"
         elif event["type"] == "error":
             line = event["message"] + (f"\nLog: {event['log']}" if event["log"] else "")
         elif event["type"] == "done":

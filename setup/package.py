@@ -1,4 +1,4 @@
-"""Make the download: Sly4Recomp-Setup-<version>.zip, source only.
+"""Make the download: Sly4Recomp-<version>-Windows-x64.zip, source only.
 
     python setup\\package.py [--out work\\setup\\out] [--version X] [--working-tree] [--incomplete]
 
@@ -394,7 +394,7 @@ def build(root, out_dir, version=None, working_tree=False, incomplete=False, wor
     if findings:
         raise Refused(findings)
     version = version or version_of(entries)
-    path = os.path.join(out_dir, f"Sly4Recomp-Setup-{version}.zip")
+    path = os.path.join(out_dir, f"Sly4Recomp-{version}-Windows-x64.zip")
     write_zip(entries, path, version)
     return path, entries
 

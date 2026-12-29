@@ -1,0 +1,25 @@
+The first release of Sly Cooper: Thieves in Time as a native Windows program. It is built on your PC from your
+own copy: the US PSN version (NPUA80875), as the `.pkg` file with its `.rap` licence file, and PS3 firmware 4.93.
+No game files are included.
+
+**What works**
+
+- 30 frames a second like the PS3, or up to 60 at the right speed
+- 2x and 3x resolution with edge smoothing
+- PC settings in the game's own menus, with keys and buttons you can change
+- PS4 controller, keyboard and mouse
+- Easy Setup in RecompLauncher, or `Setup.cmd` without it
+
+**Good to know**
+
+- The Paris prologue has been finished, and the hideout and village in Japan work. No job in Japan or later
+  has been played yet, so expect faults there.
+- Windows only. Setup has been tried on one PC.
+
+**Thank you**
+
+To Ned Heller (sp00nznet) and everyone who built [ps3recomp](https://github.com/sp00nznet/ps3recomp): without
+your work there would be no port. To soyjxck, whose ps3recomp fork this one starts from. To Matheus Vieira
+(mvieira-hub), whose [sly4-port](https://github.com/mvieira-hub/sly4-port) and its open notes showed the way more
+than once. To the RPCS3 team. The full list is in
+[CREDITS.md](https://github.com/poststructural/SlyTiTRecomp/blob/main/CREDITS.md).

@@ -1,5 +1,7 @@
 # Sly Cooper: Thieves in Time on PC
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 Sly Cooper: Thieves in Time (PlayStation 3, 2013) running natively on Windows. The game's own code is
 translated and compiled on your PC, from your own copy. This is the Sly4Recomp port.
 
@@ -20,11 +22,14 @@ your own copy of the game.
 
 ## Start
 
-1. Choose **Code** and **Download ZIP** on the repository's page, and extract the whole zip to a folder of
+1. Download the zip from the **Releases** page (or choose **Code** and **Download ZIP**), and extract all of it to a folder of
    your own, for example `C:\Games\Sly4`. Not in OneDrive or Program Files.
-2. Double-click `Setup.cmd`. Pick your three files, accept Microsoft's licence for the build tools and
+2. Double-click `Setup.cmd`. Windows may warn you, because the file is not signed: choose **More info** and
+   **Run anyway**. Pick your three files, accept Microsoft's licence for the build tools and
    press **Install**. It took 9 minutes on a fast PC; expect half an hour or more on a slower one.
 3. Press **Play**.
+
+In RecompLauncher, Easy Setup does the same without the window.
 
 Each step is explained in [docs\SETUP.md](docs/SETUP.md).
 
@@ -43,7 +48,7 @@ Setup does not write into a folder with a `.git` folder in it, so use the zip, n
 - **No job in Japan or later has been played yet.** Expect faults there, and tell us.
 - Drawing at 2x and 3x resolution works. Edge smoothing is the game's own at 1x and SMAA above that;
   you can also choose SMAA, FXAA or off.
-- PS4, PS5 and Xbox controllers are supported, but nobody has played with one yet. Keyboard and mouse work.
+- PS4, PS5 and Xbox controllers are supported. Only a PS4 controller has been tried so far. Keyboard and mouse work.
 - Shadow edges are softer than on the PS3. Turn "Soft Shadows" off to have the original ones.
 - A few things may look different from the PS3. Not all have been compared.
 - Setup has not been tried on a second PC, on Windows 10, or with other graphics cards.

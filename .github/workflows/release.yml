@@ -1,0 +1,52 @@
+# Makes the download from the code in this repository. A version tag (v0.1.0) publishes it as a release;
+# a run started by hand, or for a pull request, only makes the zip so it can be looked at.
+name: Download
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  zip:
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test setup
+        run: python -m unittest discover -s setup/tests
+      - name: Make the zip
+        shell: bash
+        run: |
+          version=0.0.0
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="${GITHUB_REF_NAME#v}"; fi
+          python setup/package.py --out out --version "$version"
+          python - <<'EOF'
+          import glob, json, zipfile
+          z = zipfile.ZipFile(glob.glob("out/*.zip")[0])
+          assert json.loads(z.read("Sly4Recomp/recomplauncher.json"))["start"]["program"] == ["Sly4Recomp.exe"]
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: download
+          path: out/*.zip
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: zip
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: download
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/*.zip --verify-tag --title "Sly4Recomp ${GITHUB_REF_NAME#v}" --notes-file docs/RELEASE_NOTES.md
