@@ -58,7 +58,7 @@ LEAVE_OUT = [
 ]
 REQUIRED = ["Setup.cmd", "README.md", "CREDITS.md", "LICENSE", "docs/SETUP.md", "recomplauncher.json",
             "setup/bootstrap.ps1", "setup/setup_window.py", "setup/common.py",
-            "setup/engine.py", "setup/checks.py", "setup/fetch_tools.py", "setup/game_files.py", "setup/translate.py",
+            "setup/engine.py", "setup/checks.py", "setup/fetch_tools.py", "setup/game_files.py", "setup/sevenzip.py", "setup/translate.py",
             "setup/build.py", "setup/prepare.cmd", "port/CMakeLists.txt", "port/hooks.txt", "ps3recomp/CMakeLists.txt",
             "third_party/sdl3/lib/SDL3-static.lib",
             *("ps3recomp/third_party/fidelityfx_vk/" + n for n in NOTICES)]

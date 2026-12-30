@@ -1,4 +1,11 @@
-The first release of Sly Cooper: Thieves in Time as a native Windows program. It is built on your PC from your
+**New in 0.1.1**
+
+- Setup no longer stops on PCs whose Windows cannot unpack `.7z` files ("LZMA codec is unsupported").
+- RecompLauncher now shows the first download, Python, as it goes.
+
+If 0.1.0 stopped for you, install this version. Nothing in the game itself has changed.
+
+Sly Cooper: Thieves in Time as a native Windows program. It is built on your PC from your
 own copy: the US PSN version (NPUA80875), as the `.pkg` file with its `.rap` licence file, and PS3 firmware 4.93.
 No game files are included.
 

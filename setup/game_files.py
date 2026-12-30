@@ -19,6 +19,7 @@ import threading
 import time
 
 import checks
+import sevenzip
 from common import BAD_FILES, BAD_PC, CANCELLED, FAILED, Cancelled, Ctx, SetupError, sha256
 
 KEY = 1                          # raise when what this step makes changes
@@ -120,8 +121,10 @@ class _Rpcs3:
         self.ctx.say("Getting RPCS3, which reads the PS3 files")
         archive = fetch_tools.rpcs3(self.ctx)
         os.makedirs(self.app, exist_ok=True)
-        tar = os.path.join(os.environ["SystemRoot"], "System32", "tar.exe")
-        self.ctx.run([tar, "-xf", archive, "-C", self.app], "rpcs3.log", timeout=600)
+        try:
+            sevenzip.unpack(archive, self.app, self.ctx.check)     # not Windows' tar.exe: some have no LZMA
+        except sevenzip.BadArchive as e:
+            raise SetupError("RPCS3 could not be unpacked. Start setup again.", detail=str(e))
         self._runtime()
         self.ready = True
 

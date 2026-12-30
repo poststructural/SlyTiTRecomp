@@ -23,6 +23,17 @@ jobs:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
         run: python -m unittest discover -s setup/tests
+      - name: Unpack the real RPCS3 archive
+        shell: bash
+        run: |
+          cd setup
+          python - <<'EOF'
+          import os, fetch_tools, sevenzip
+          from common import Ctx
+          ctx = Ctx(os.path.join(os.environ["RUNNER_TEMP"], "rpcs3-check"))
+          sevenzip.unpack(fetch_tools.rpcs3(ctx), ctx.tools)
+          assert os.path.getsize(os.path.join(ctx.tools, "rpcs3.exe")) > 50_000_000
+          EOF
       - name: Make the zip
         shell: bash
         run: |

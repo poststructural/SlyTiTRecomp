@@ -1,7 +1,7 @@
 # Started by Setup.cmd. Puts a private Python in setup-work\python (no installer, no admin, nothing outside
 # this folder) and opens the setup window with it. Windows PowerShell 5.1; keep this file plain ASCII.
 # The download-check-unpack steps follow tools\fetch_tools.ps1 of infamous2-port, MIT, (c) 2026 Sami Enazi.
-#   -FetchOnly  stop before opening the window
+#   -FetchOnly  for launchers: stop before opening the window, and show progress as they read it
 param([switch]$FetchOnly)
 $ErrorActionPreference = "Stop"
 
@@ -29,7 +29,9 @@ function Get-Checked($from, $to) {
                 $out.Write($buffer, 0, $n)
                 $done += $n
                 if ($total -gt 0 -and 100 * $done / $total -ge $next) {
-                    Write-Host ("  {0,3:0}% of {1:0} MB" -f (100 * $done / $total), ($total / 1MB))
+                    $text = "{0,3:0}% of {1:0} MB" -f (100 * $done / $total), ($total / 1MB)
+                    if ($FetchOnly) { Write-Host "progress 0 Getting Python, which setup runs on: $($text.Trim())" }
+                    else { Write-Host "  $text" }
                     $next += 10
                 }
             }
