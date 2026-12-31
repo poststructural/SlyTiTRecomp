@@ -212,6 +212,8 @@ add_executable(${PROJECT_NAME}
     diag.cpp
     port_extension.cpp
     keys.cpp
+    log_file.cpp
+    pad_log.cpp
     look_here.cpp
     bindings.cpp
     motion.cpp
@@ -283,7 +285,7 @@ if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/app.rc")
     target_sources(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/app.rc")
 endif()
 
-set_source_files_properties(keys.cpp bindings.cpp motion.cpp startup.cpp game_script.cpp menus.cpp PROPERTIES INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/libs/input")
+set_source_files_properties(keys.cpp pad_log.cpp bindings.cpp motion.cpp startup.cpp game_script.cpp menus.cpp PROPERTIES INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/libs/input")
 target_include_directories(${PROJECT_NAME} PRIVATE
     "${RECOMP_DIR}"                            # the generated ppu_recomp.h
     "${LIBSRE_DIR}"

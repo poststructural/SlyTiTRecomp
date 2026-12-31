@@ -6,6 +6,7 @@
  * "accel:x,y,z" is its motion sensor in g, "ls:x,y" and "rs:x,y" the sticks from -1 to 1. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include "pad_log.h"
 #include "keys.h"
 #include "game_script.h"
 #include "motion.h"
@@ -145,6 +146,7 @@ int host_pad(u32 port, int kind, const CellPadHostPad* given, CellPadHostPad* ou
         kind = CELL_PAD_HOST_PS4;
     } else if (kind == CELL_PAD_HOST_NONE) return 0;
     s_kind = kind;
+    { static PadFirsts firsts; for (auto& t : firsts.look(raw)) { printf("[pad] %s\n", t.c_str()); fflush(stdout); } }
     if (const int l = s_listen; l >= 0) {
         if (l == CONTROLLER) listen(PAD_INPUTS, [&](int i) { return pad_input_held(raw, i); });
         else if (raw.buttons & CELL_PAD_CTRL_CIRCLE) { if (!s_clear_first) { s_cancel = true; s_listen = -1; } }

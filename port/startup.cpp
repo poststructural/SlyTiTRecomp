@@ -4,6 +4,7 @@
 #include <windows.h>
 #include "startup.h"
 #include "look_here.h"
+#include "log_file.h"
 #include "settings.h"
 #include "bindings.h"
 #include <cstdio>
@@ -38,23 +39,6 @@ std::string one_name(const std::string& p)
 }
 /* "C:\some folder\" in quotes reaches a program as C:\some folder" */
 std::string folder_arg(std::string v) { if (!v.empty() && v.back() == '"') v.back() = '\\'; return v; }
-
-/* Started with its output going to a file, that file is the log; else a new one in <data>\logs. */
-void open_log(const fs::path& data)
-{
-    if (_isatty(_fileno(stdout)) == 0 && _fileno(stdout) >= 0 && GetFileType((HANDLE)_get_osfhandle(_fileno(stdout))) != FILE_TYPE_UNKNOWN) return;
-    std::error_code e; fs::create_directories(data / "logs", e);
-    char name[64]; const time_t t = time(nullptr); strftime(name, sizeof name, "sly4_%Y%m%d_%H%M%S.log", localtime(&t));
-    const std::string log = (data / "logs" / name).string();
-    if (_fileno(stdout) >= 0) { printf("Log: %s\n", log.c_str()); fflush(stdout); }
-    if (!freopen(log.c_str(), "wb", stdout)) return;
-    /* Without a console the three streams have no numbers: both, and what writes to Windows' own handles, share the one open file. */
-    if (_fileno(stderr) < 0) (void)freopen("NUL", "w", stderr);
-    const int to = _fileno(stdout);
-    for (int n : {_fileno(stderr), 1, 2}) if (n != to && n >= 0) _dup2(to, n);
-    const HANDLE h = (HANDLE)_get_osfhandle(to); SetStdHandle(STD_OUTPUT_HANDLE, h); SetStdHandle(STD_ERROR_HANDLE, h);
-    setvbuf(stderr, nullptr, _IONBF, 0);
-}
 
 /* General/console: a window that follows the log file. The game writes to the file alone, so nothing done in the window holds it up. */
 DWORD WINAPI follow(LPVOID)
@@ -94,6 +78,22 @@ std::string log_path()
     if (!n || n >= sizeof p) return "";
     return !strncmp(p, "\\\\?\\", 4) ? p + 4 : p;
 }
+/* The PC, for a report about speed: the graphics card stands in the renderer's own line. */
+static void log_pc()
+{
+    const auto text = [](const char* key, const char* name) {
+        char v[256]; DWORD n = sizeof v;
+        std::string s = RegGetValueA(HKEY_LOCAL_MACHINE, key, name, RRF_RT_REG_SZ, nullptr, v, &n) == ERROR_SUCCESS ? v : "?";
+        while (!s.empty() && s.back() == ' ') s.pop_back();
+        return s;
+    };
+    const char* const windows = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+    MEMORYSTATUSEX m{}; m.dwLength = sizeof m; GlobalMemoryStatusEx(&m);
+    printf("[start] processor %s, %u threads; %.0f GB of memory; Windows build %s\n",
+           text("HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", "ProcessorNameString").c_str(),
+           (unsigned)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS), m.ullTotalPhys / 1073741824.0, text(windows, "CurrentBuildNumber").c_str());
+}
+
 int start_fault(const std::string& text)
 {
     fprintf(stderr, "[start] %s\n", text.c_str()); fflush(stderr);
@@ -128,7 +128,7 @@ int start_up(int argc, char** argv, std::string& elf)
     fs::path data = !data_arg.empty() ? full(data_arg) : launcher ? full(launcher) : home;
     std::error_code e; fs::create_directories(data, e);
     if (same_folder(data, home)) data = home;                       /* one spelling from here on: the same settings, saves and trophies */
-    open_log(data);
+    open_log(data, launcher || var("RECOMPLAUNCHER"));
     if (!wrong.empty()) return fault(wrong + ".\n\nOptions: --game <EBOOT.elf or its folder> --data <folder> --saves <folder> --settings <file> --set Section/key=value");
 
     /* Saves that are already there stay in use, and are never moved: a new data folder without any looks in the port's own first. */
@@ -183,6 +183,8 @@ int start_up(int argc, char** argv, std::string& elf)
     char day[32] = "?"; if (const tm* t = localtime(&linked)) strftime(day, sizeof day, "%Y-%m-%d %H:%M:%S", t);
     printf("[start] program %s, linked %s (%08x)\n", exe_name, day, (unsigned)linked);
     printf("[start] game %s\n[start] saves %s, %s\n[start] running in %s\n", elf.c_str(), var("PS3_SAVEDATA_ROOT"), var("PS3_HDD1_ROOT"), run.string().c_str());
+
+    log_pc();
 
     /* Two at once would write the same saves. */
     const std::string lock = one_name(var("PS3_SAVEDATA_ROOT"));

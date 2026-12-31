@@ -6653,6 +6653,7 @@ uint32_t g_rsx_engine_hitches = 0; /* presents more than 25 ms after the one bef
 /* Set by the host: called with a frame's time when RSX_HITCH_LOG reports it
  * (main.cpp hands it to the sampling profiler's slow-frame report). */
 void (*g_rsx_hitch_hook)(double frame_ms) = 0;
+double g_rsx_gpu_busy_ms = 0.0;         /* a backend that times its GPU work adds it here (D3D12): the whole run */
 double g_rsx_frame_gpu_wait_ms = 0.0;   /* a backend's blocking GPU waits since the last present */
 double g_rsx_frame_pso_ms = 0.0;        /* a backend's pipeline states built on the walker since then */
 static void eng_draw_stats_report(void)
@@ -7928,6 +7929,21 @@ static void eng_present_ex(u32 buffer_id, int repeat)
               const double span = now - win_start;
               fprintf(stderr, "[frametime] t=%.0fs %.1f fps, mean %.1f ms, worst %.1f ms, %u of %u frames over 34 ms",
                       now - first, n / span, span * 1000.0 / n, worst, slow, n);
+              /* What held the frames up: the GPU's own time for each (nothing
+               * of what an overlay or ReShade adds), and how many of the PC's
+               * threads the game kept busy. */
+              { static double gpu0; extern double g_rsx_gpu_busy_ms;
+                if (g_rsx_gpu_busy_ms > gpu0) fprintf(stderr, "; graphics card %.1f ms a frame", (g_rsx_gpu_busy_ms - gpu0) / n);
+                gpu0 = g_rsx_gpu_busy_ms; }
+#if defined(_WIN32)
+              { static ULONGLONG cpu0; FILETIME made, gone, kernel, user;
+                if (GetProcessTimes(GetCurrentProcess(), &made, &gone, &kernel, &user)) {
+                    const ULONGLONG cpu = (((ULONGLONG)kernel.dwHighDateTime << 32) | kernel.dwLowDateTime)
+                                        + (((ULONGLONG)user.dwHighDateTime << 32) | user.dwLowDateTime);   /* 100 ns */
+                    if (cpu0) fprintf(stderr, "; processor %.1f threads busy", (double)(cpu - cpu0) * 1e-7 / span);
+                    cpu0 = cpu;
+                } }
+#endif
               /* The texture write-watch's work in the window, when it runs. */
               if (eng_tex_watch_on()) {
                   static uint64_t f0;

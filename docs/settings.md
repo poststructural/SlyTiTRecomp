@@ -63,7 +63,9 @@ is for that start only: it is not written to the file, and the menu shows it gre
 - Saves already in the port's own folder stay in use when the data folder has none. They are never moved.
 - The game is looked for in the data folder, then in the port's folder: `game\PS3_GAME\USRDIR`, `work\game\PS3_GAME\USRDIR`
   or `PS3_GAME\USRDIR`. If it is not there a message says where it was looked for.
-- With no redirected output the log goes to `logs` in the data folder.
+- The log goes to `logs` in the data folder: a new file for each start, the newest 10 are kept. That is so for a double-click and for
+  RecompLauncher (`RECOMPLAUNCHER` or `RECOMPLAUNCHER_DATA` is set), which gets a copy as well. If the output is redirected any other way, as the play files do, that file is the log.
+- Lines with `[pad]` or `[cellPad]` say which controller connected, whether it has a motion sensor, and the first press of each button and first move of each stick and of the sensor.
 - No console window opens. A start that fails and a crash show a message box that names the log (not with `SLY4_NO_BOX=1`).
 - The data folder may be written in any way (letter case, slashes, relative, a slash at the end): it is the port's own folder if it is the same one.
 - Exit code 0 after a normal end, 2 when it could not start.

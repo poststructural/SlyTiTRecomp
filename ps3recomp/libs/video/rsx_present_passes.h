@@ -4,8 +4,9 @@
  *
  * ps_blit_area: the present blit. Scaling down -- an internal resolution
  * above the window's, which is what the Resolution setting's supersampling
- * is -- it averages taps spread over each window pixel's whole footprint in
- * the frame (exact box filter at 2x and 3x) instead of one bilinear tap.
+ * is -- it averages the frame's pixels under each window pixel, each by how
+ * much of it lies there: an exact box filter at every ratio, 3x on a 1440p
+ * window (1.5 to 1) included, where evenly spread bilinear taps blurred.
  * Equal or upscaling it is the one tap it was.
  *
  * ps_fxaa: fast approximate anti-aliasing on the finished frame, at its own
@@ -175,12 +176,17 @@ static const char kPresentHLSL[] =
     "    float2 d = float2(ddx(i.uv.x), ddy(i.uv.y));\n"
     "    float2 fp = abs(d) * float2(w, h);\n"
     "    if (fp.x <= 1.25 && fp.y <= 1.25) return src.SampleLevel(smp, i.uv, 0);\n"
-    "    int nx = clamp((int)ceil(fp.x - 0.01), 1, 4), ny = clamp((int)ceil(fp.y - 0.01), 1, 4);\n"
-    "    float4 acc = 0;\n"
-    "    for (int y = 0; y < ny; y++)\n"
-    "        for (int x = 0; x < nx; x++)\n"
-    "            acc += src.SampleLevel(smp, i.uv + (float2(x + 0.5, y + 0.5) / float2(nx, ny) - 0.5) * d, 0);\n"
-    "    return acc / (float)(nx * ny);\n"
+    "    fp = clamp(fp, 1.0, 8.0);\n"
+    "    const float2 lo = i.uv * float2(w, h) - 0.5 * fp, hi = lo + fp;\n"
+    "    const int2 t0 = (int2)floor(lo + 0.001), t1 = (int2)ceil(hi - 0.001), top = int2(w, h) - 1;\n"
+    "    float4 acc = 0; float sum = 0;\n"
+    "    for (int y = t0.y; y < t1.y; y++)\n"
+    "        for (int x = t0.x; x < t1.x; x++) {\n"
+    "            const float2 part = min(float2(x, y) + 1.0, hi) - max(float2(x, y), lo);\n"
+    "            const float k = part.x * part.y;\n"
+    "            acc += k * src.Load(int3(clamp(int2(x, y), int2(0, 0), top), 0)); sum += k;\n"
+    "        }\n"
+    "    return acc / sum;\n"
     "}\n"
     "float fxaa_luma(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }\n"
     "float fxaa_l(float2 uv) { return fxaa_luma(src.SampleLevel(smp, uv, 0).rgb); }\n"

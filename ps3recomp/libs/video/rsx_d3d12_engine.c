@@ -453,14 +453,16 @@ static ID3D12DescriptorHeap* s_smp_gpu[ENG_FRAMES];
 static u32 s_srv_step, s_rtv_step, s_dsv_step, s_smp_step;
 static u32 s_srv_used, s_smp_used;               /* within the current slot's region */
 static ID3D12QueryHeap* s_qheap; static ID3D12Resource* s_qread; static u32 s_q_used;
-/* RSX_GPU_TIME=1: a timestamp at the start and end of every command list.
- * Every 5 s: submits a second, the GPU's busy time, the mean GPU time of a
+/* A timestamp at the start and end of every command list: the GPU's time for
+ * the [frametime] line (RSX_GPU_TIME=0 leaves them out). RSX_GPU_TIME=1:
+ * also, every 5 s: submits a second, the GPU's busy time, the mean GPU time of a
  * submit the walker waits on and of one it does not, and how long a list sat
  * in the queue before the GPU started it -- is a synchronous wait GPU work,
  * or latency? */
 static ID3D12QueryHeap* s_tsheap; static ID3D12Resource* s_tsread; static u64 s_ts_freq;
 static struct { u64 fence; int kind; LARGE_INTEGER cpu_exec; u32 tr; } s_ts_slot[ENG_FRAMES];
 static int s_submit_kind;   /* 0 present / other, 1 waited on */
+static int s_ts_report, s_ts_off;   /* RSX_GPU_TIME */
 static u64 s_gt_draws, s_gt_bar_calls, s_gt_bars, s_gt_pso, s_gt_queries, s_gt_copies;
 
 /* RSX_GPU_TIME=2: also a timestamp wherever the recorded work changes target
@@ -1021,6 +1023,7 @@ static void sync_stats_add(int line, double ms)
 }
 
 extern double g_rsx_frame_gpu_wait_ms;   /* rsx_draw_engine.c: blocking GPU waits since the last present */
+extern double g_rsx_gpu_busy_ms;         /* rsx_draw_engine.c: the GPU's time in our command lists, the whole run */
 static volatile u64 s_fence_exec;        /* the last batch executed (see fence_signal) */
 static int tr_on(void); static double tr_now(void); static void tr_wait(u64 v, int line, double t0);
 static void eng_gpu_lost(const char* where);   /* below, with DRED */
@@ -3020,7 +3023,8 @@ static int eng_init_device(u32 width, u32 height)
         if (s_qheap) s_qread = make_buffer(D3D12_HEAP_TYPE_READBACK, (u64)ENG_FRAMES * ENG_QUERIES_PER_SLOT * 8u, D3D12_RESOURCE_STATE_COPY_DEST);
         if (!s_qread) { RELEASE(s_qheap); }
     }
-    if (getenv("RSX_GPU_TIME") || tr_on()) {
+    { const char* e = getenv("RSX_GPU_TIME"); s_ts_report = e && atoi(e) >= 1; s_ts_off = e && *e == '0'; }
+    if (!s_ts_off || tr_on()) {
         D3D12_QUERY_HEAP_DESC th = {0};
         th.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP; th.Count = ENG_FRAMES * 2;
         if (SUCCEEDED(CALL(s_dev, CreateQueryHeap, &th, &IID_ID3D12QueryHeap, (void**)&s_tsheap)))
@@ -4490,7 +4494,7 @@ static void eng_gpu_time_collect(u32 slot)
         /* Where the GPU clock was when the CPU executed the list: one
          * calibration a submit is cheap next to the submit itself. */
         u64 g_now = 0, c_now = 0;
-        if (SUCCEEDED(CALL(s_queue, GetClockCalibration, &g_now, &c_now))) {
+        if ((s_ts_report || tr_on()) && SUCCEEDED(CALL(s_queue, GetClockCalibration, &g_now, &c_now))) {
             const double cpu_ago_ms = (double)((long long)c_now - s_ts_slot[slot].cpu_exec.QuadPart) * 1000.0 / (double)qf.QuadPart;
             const double gpu_ago_ms = (double)((long long)g_now - (long long)t0) * 1000.0 / (double)s_ts_freq;
             const double q = cpu_ago_ms - gpu_ago_ms;   /* exec -> GPU start */
@@ -4501,11 +4505,13 @@ static void eng_gpu_time_collect(u32 slot)
             }
             if (q > 0 && q < 1000) queue_ms += q;
         }
+        if (gpu_ms < 1000.0) g_rsx_gpu_busy_ms += gpu_ms;
         busy_ms += gpu_ms; n++;
         eng_pass_collect(slot, 0);
         if (s_ts_slot[slot].kind) { wait_ms += gpu_ms; n_wait++; } else { other_ms += gpu_ms; n_other++; }
     }
     s_ts_slot[slot].fence = 0;
+    if (!s_ts_report) return;
     if (!last.QuadPart) last = now;
     const double secs = (double)(now.QuadPart - last.QuadPart) / (double)qf.QuadPart;
     if (secs >= 5.0) {
