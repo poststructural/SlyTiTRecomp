@@ -160,7 +160,7 @@ typedef struct {
     u32 drawn;              /* s_drawn_serial of the last write guest memory has not got, or 0 */
     u32 drawn_format;       /* and the SURFACE_FORMAT colour format it was written in */
     int in_memory;          /* guest memory holds this whole picture */
-    int refresh;            /* and a copy has changed it there since: see eng_surfaces_refresh */
+    int refresh;            /* and a copy has changed it there since: see eng_surfaces_refresh; 2: keep the GPU's */
     int copied;             /* a 2D copy has written into its memory since it was last drawn */
     struct { u32 w, h, tex; } corner;   /* the backend's copy of its top-left w x h, or 0: eng_surface_corner */
     u32 drawn_frame, under; /* g.frames + 1 of the last look at the guest bytes under it, and their hash */
@@ -1083,40 +1083,49 @@ static void eng_surface_drawn(eng_surface* s, u32 color_format)
 }
 
 /* Pictures copied to guest memory and back, and the time the walker spent on it (RSX_DRAW_STATS). */
-static struct { u32 out, back; u64 out_ns, back_ns; } s_sync_stat;
-static void eng_surface_to_memory(eng_surface* s, rsx_surface_store_fn store)
+static struct { u32 out, back, left_out; u64 out_ns, back_ns; } s_sync_stat;
+/* A rectangle of a surface, as the title's bytes, into the guest memory under it. */
+static int eng_surface_store(const eng_surface* s, u32 x0, u32 y0, u32 w, u32 h, rsx_surface_store_fn store)
 {
-    s->drawn = 0;
-    if (s->under != eng_surface_under(s)) return;
-    /* X8R8G8B8 (the unused byte written as 0 or as 1s) and A8R8G8B8. */
-    const u32 f = s->drawn_format;
-    if (s->fmt != RSX_BE_FMT_R8G8B8A8 || (f != 4u && f != 5u && f != 8u) || !g.be->readback ||
-        s->pitch < s->w * 4u) {
-        static u32 logs = 0;
-        if (PS3_LOG_FIRST(logs, 8))
-            fprintf(stderr, "[surface sync] %u:0x%08X %ux%u format 0x%X pitch %u: a copy reads it, guest memory has no picture\n",
-                    s->location, s->offset, s->w, s->h, f, s->pitch);
-        return;
-    }
-    const u32 row = s->w * 4u;
-    if (!eng_staging_reserve(row * s->h)) return;
+    const u32 f = s->drawn_format, row = w * 4u;
+    if (!eng_staging_reserve(row * h)) return 0;
     const u64 t0 = ps3_ft_now();
     if (g.be->submit_and_wait) g.be->submit_and_wait(g.be->user, RSX_BE_FLUSH_GUEST_REFERENCE);
-    g.be->readback(g.be->user, s->handle, 0, 0, s->w, s->h, g.tex_staging, row);
+    g.be->readback(g.be->user, s->handle, x0, y0, w, h, g.tex_staging, row);
     const u32 keep = f == 8u ? 0xFFFFFFFFu : 0x00FFFFFFu, set = f == 5u ? 0xFF000000u : 0u;
-    for (u32 y = 0; y < s->h; y++) {
+    for (u32 y = 0; y < h; y++) {
         u8* p = g.tex_staging + (size_t)y * row;
-        for (u32 x = 0; x < s->w; x++) {
+        for (u32 x = 0; x < w; x++) {
             u32 v;                                   /* R,G,B,A in memory order */
             memcpy(&v, p + x * 4u, 4);
             v = (v & keep) | set;
             v = v << 8 | v >> 24;                    /* A,R,G,B */
             memcpy(p + x * 4u, &v, 4);
         }
-        store(s->location, s->offset + y * s->pitch, p, row);
+        store(s->location, s->offset + (y0 + y) * s->pitch + x0 * 4u, p, row);
     }
-    s->in_memory = 1;
     s_sync_stat.out++; s_sync_stat.out_ns += ps3_ft_now() - t0;
+    return 1;
+}
+/* X8R8G8B8 (the unused byte written as 0 or as 1s) and A8R8G8B8. */
+static int eng_surface_storable(const eng_surface* s)
+{
+    const u32 f = s->drawn_format;
+    return s->fmt == RSX_BE_FMT_R8G8B8A8 && (f == 4u || f == 5u || f == 8u) && g.be->readback && s->pitch >= s->w * 4u;
+}
+static void eng_surface_to_memory(eng_surface* s, rsx_surface_store_fn store)
+{
+    s->drawn = 0;
+    if (s->under != eng_surface_under(s)) return;
+    if (!eng_surface_storable(s)) {
+        static u32 logs = 0;
+        if (PS3_LOG_FIRST(logs, 8))
+            fprintf(stderr, "[surface sync] %u:0x%08X %ux%u format 0x%X pitch %u: a copy reads it, guest memory has no picture\n",
+                    s->location, s->offset, s->w, s->h, s->drawn_format, s->pitch);
+        return;
+    }
+    if (!eng_surface_store(s, 0, 0, s->w, s->h, store)) return;
+    s->in_memory = 1;
     { static u32 logs = 0; if (PS3_LOG_FIRST(logs, 8))
         fprintf(stderr, "[surface sync] f%u %u:0x%08X %ux%u to guest memory for a copy\n",
                 g.frames, s->location, s->offset, s->w, s->h); }
@@ -1134,9 +1143,11 @@ static void eng_surfaces_refresh(void)
     for (u32 i = 0; i < g.n_surfaces; i++) {
         eng_surface* s = &g.surfaces[i];
         if (!s->refresh) continue;
+        const int kept = s->refresh == 2;   /* what the copy brought was never made: eng_sync_skip */
         s->refresh = 0;
         s->corner.tex = 0;
         const int smooth = rsx_smooth_mode();
+        if (kept && smooth == RSX_SMOOTH_TITLE) continue;   /* switched just now: one picture goes unsmoothed */
         /* The whole picture: the image it has, smoothed here instead. Smaller
          * ones take what was written, as always. */
         if (smooth != RSX_SMOOTH_TITLE && s->w >= 960u && s->h >= 540u) {
@@ -1198,9 +1209,131 @@ static eng_surface* eng_surface_unsynced(u32 location, u32 offset, u32 pitch, u3
     return best;
 }
 
+/* The title's own edge smoothing: its RSX copies the scene to main memory, its
+ * SPUs smooth it there, and a frame later its RSX copies it back over the next
+ * scene. With the smoothing done by the port (or off) that picture is not used:
+ * eng_surfaces_refresh keeps the image the GPU has. Bringing it out had the
+ * walker wait for the GPU and turn 3.6 MB around, 3 to 6 ms a frame, twice as
+ * much again in copies. So those copies are left out; what they set off stays:
+ * the moment the scene is smoothed, the SPUs' jobs and the labels they write.
+ *
+ * Only for a place in main memory whose pictures have gone that way and no
+ * other, ENG_SMOOTH_ROUNDS times in a row. Anything else the RSX does with one
+ * (another copy, a texture) has the place copied to again, and it then takes longer
+ * until a copy is left out there. The picture is never written there
+ * late: the title may have given the memory another use by then, as it does with
+ * its films' planes. RSX_SMOOTH_COPY=1 copies always. */
+#define ENG_SMOOTH_ROUNDS 8u
+#define ENG_SMOOTH_AGE 4u      /* frames: an older picture there is no longer on its way */
+typedef struct {
+    u32 offset, pitch, w, h;   /* in main memory; pitch 0: free */
+    u32 surface;               /* the slot the picture is in */
+    u32 frame, rounds, need;
+    int back;                  /* copied back since it was brought out */
+    int left_out;              /* not in memory: the copy was left out */
+} eng_smooth_place;
+static eng_smooth_place s_smooth_place[8];
+static u32 s_smooth_left_out;  /* places whose picture is not in memory */
+
+static int eng_smooth_copies_kept(void)
+{
+    static int keep = -1;
+    if (keep < 0) { const char* e = getenv("RSX_SMOOTH_COPY"); keep = e && atoi(e) != 0; }
+    return keep;
+}
+
+/* The RSX is about to read [lo, hi) of main memory for something else. */
+static void eng_smooth_place_read(u64 lo, u64 hi)
+{
+    for (u32 i = 0; i < 8u; i++) {
+        eng_smooth_place* p = &s_smooth_place[i];
+        if (!p->pitch || lo >= (u64)p->offset + (u64)p->pitch * p->h || hi <= p->offset) continue;
+        p->rounds = 0;
+        if (!p->left_out) continue;
+        p->left_out = 0; s_smooth_left_out--;
+        if (g.frames - p->frame > ENG_SMOOTH_AGE) continue;   /* other data by now */
+        p->need = 8u * ENG_SMOOTH_ROUNDS;   /* some two seconds: after a film it is the same place again */
+        static u32 logs = 0;
+        if (PS3_LOG_FIRST(logs, 8))
+            fprintf(stderr, "[surface sync] f%u something else reads 1:0x%08X: the scene is copied there again\n", g.frames, p->offset);
+    }
+}
+
+static int eng_sync_skip(u32 src_location, u32 src_offset, u32 src_pitch, u32 row_bytes, u32 rows,
+                         u32 dst_location, u32 dst_offset, u32 dst_pitch)
+{
+    if (!g.ready || !src_pitch || !rows || !eng_surface_sync_on() || eng_smooth_copies_kept()) return 0;
+    const int out = src_location == RSX_LOCATION_LOCAL && dst_location == RSX_LOCATION_MAIN;
+    const int back = src_location == RSX_LOCATION_MAIN && dst_location == RSX_LOCATION_LOCAL;
+    const u32 at = out ? src_offset : dst_offset, other = out ? dst_offset : src_offset;
+    u32 slot = ENG_INVALID;
+    if ((out || back) && src_pitch == dst_pitch)
+        for (u32 i = 0; i < g.n_surfaces; i++) {   /* the scene, as a whole or in strips of its full height */
+            const eng_surface* s = &g.surfaces[i];
+            if (s->handle && s->location == RSX_LOCATION_LOCAL && s->pitch == src_pitch && s->w >= 960u && s->h >= 540u && rows == s->h &&
+                at >= s->offset && at - s->offset + row_bytes <= s->w * 4u && other >= at - s->offset) { slot = i; break; }
+        }
+    eng_smooth_place* p = NULL;
+    u32 x = 0;
+    if (slot != ENG_INVALID) {
+        const eng_surface* s = &g.surfaces[slot];
+        x = at - s->offset;
+        for (u32 i = 0; i < 8u && !p; i++)
+            if (s_smooth_place[i].pitch == src_pitch && s_smooth_place[i].offset == other - x &&
+                s_smooth_place[i].w == s->w && s_smooth_place[i].h == s->h) p = &s_smooth_place[i];
+    }
+    if (back && p && (!p->left_out || g.frames - p->frame <= ENG_SMOOTH_AGE)) {
+        p->back = 1;
+        if (!p->left_out) return 0;
+        eng_surface* s = &g.surfaces[slot];
+        s->refresh = 2; s_refresh_due = 1;
+        s->copied = 1;
+        eng_copy_note(dst_location, dst_offset, (u64)dst_offset + (u64)dst_pitch * (rows - 1u) + row_bytes);
+        return 1;
+    }
+    if (src_location == RSX_LOCATION_MAIN && s_smooth_left_out)
+        eng_smooth_place_read(src_offset, (u64)src_offset + (u64)src_pitch * (rows - 1u) + row_bytes);
+    if (!out || slot == ENG_INVALID) return 0;
+    eng_surface* s = &g.surfaces[slot];
+    if (x) return p && p->left_out && p->surface == slot && p->frame == g.frames;   /* a later strip: as the first */
+    if (!p) {   /* a new place, instead of the one used longest ago */
+        p = &s_smooth_place[0];
+        for (u32 i = 0; i < 8u; i++) {
+            if (!s_smooth_place[i].pitch) { p = &s_smooth_place[i]; break; }
+            if ((s32)(s_smooth_place[i].frame - p->frame) < 0) p = &s_smooth_place[i];
+        }
+        if (p->left_out) s_smooth_left_out--;
+        memset(p, 0, sizeof *p);
+        p->offset = other; p->pitch = src_pitch; p->w = s->w; p->h = s->h; p->need = ENG_SMOOTH_ROUNDS;
+    } else if (p->back && g.frames - p->frame <= ENG_SMOOTH_AGE) p->rounds++;
+    else p->rounds = 0;
+    if (p->left_out) { p->left_out = 0; s_smooth_left_out--; }
+    p->surface = slot; p->frame = g.frames; p->back = 0;
+    if (p->rounds < p->need || rsx_smooth_mode() == RSX_SMOOTH_TITLE || !s->drawn || !eng_surface_storable(s)) return 0;
+    p->left_out = 1; s_smooth_left_out++; s_sync_stat.left_out++;
+    static int said;
+    if (!said++) fprintf(stderr, "[surface sync] f%u the scene's copies for the title's own smoothing are left out (the port smooths)\n", g.frames);
+    return 1;
+}
+
 static void eng_sync_read(u32 location, u32 offset, u32 pitch, u32 row_bytes, u32 rows, rsx_surface_store_fn store)
 {
     if (!g.ready || !pitch || !rows || !eng_surface_sync_on()) return;
+    /* A small piece of one picture, such as what lies behind hot air: that piece
+     * alone. Memory still lacks the picture, and the next copy is asked about again. */
+    if (location == RSX_LOCATION_LOCAL && !(row_bytes & 3u)) {
+        eng_surface* one = NULL; u32 n = 0;
+        for (u32 i = 0; i < g.n_surfaces; i++) {
+            eng_surface* s = &g.surfaces[i];
+            if (s->handle && s->drawn && s->location == location && offset < (u64)s->offset + (u64)s->pitch * s->h &&
+                (u64)offset + (u64)pitch * (rows - 1u) + row_bytes > s->offset) { one = s; n++; }
+        }
+        if (n == 1u && one->pitch == pitch && offset >= one->offset && eng_surface_storable(one)) {
+            const u32 x = (offset - one->offset) % pitch, y = (offset - one->offset) / pitch;
+            if (!(x & 3u) && x + row_bytes <= one->w * 4u && y + rows <= one->h && (u64)row_bytes * rows <= (u64)one->w * one->h &&
+                eng_surface_store(one, x / 4u, y, row_bytes / 4u, rows, store)) return;
+        }
+    }
     for (eng_surface* s; (s = eng_surface_unsynced(location, offset, pitch, row_bytes, rows, 0)) != NULL;)
         eng_surface_to_memory(s, store);
 }
@@ -6458,6 +6591,8 @@ static u32 sink_bind_textures(const u32* target_slots, u32 n_targets,
             }
         }
         const rsx_dsp_texture t = g.decoded_textures[u];
+        if (s_smooth_left_out && t.location == RSX_LOCATION_MAIN)   /* at least its first rows */
+            eng_smooth_place_read(t.offset, (u64)t.offset + (u64)(t.pitch ? t.pitch : t.width / 2u) * t.height);
 
         int sampled = -1, unused_own = 0;
         /* DXT data is never a render target's output: no surface colour
@@ -6695,8 +6830,8 @@ static void eng_draw_stats_report(void)
             s_dstat.drop_pipeline, s_dstat.drop_empty, s_dstat.refs, s_dstat.verts, s_dstat.vbytes >> 10,
             s_vcstat.hit, s_vcstat.hit_watch, s_vcstat.miss, s_vcstat.uncacheable, s_vcstat.stored, s_vcstat.stale, s_vc_count, s_vc_bytes >> 20,
             s_vcstat.check_bad);
-    fprintf(stderr, "[draw-stats] frame %u: pictures to guest memory %u, %.2f ms; back %u, %.2f ms\n", g.frames,
-            s_sync_stat.out, s_sync_stat.out_ns / 1e6, s_sync_stat.back, s_sync_stat.back_ns / 1e6);
+    fprintf(stderr, "[draw-stats] frame %u: pictures to guest memory %u, %.2f ms; back %u, %.2f ms; left out %u\n", g.frames,
+            s_sync_stat.out, s_sync_stat.out_ns / 1e6, s_sync_stat.back, s_sync_stat.back_ns / 1e6, s_sync_stat.left_out);
     memset(&s_sync_stat, 0, sizeof s_sync_stat);
     memset(&s_vcstat, 0, sizeof s_vcstat);
     memset(&s_dstat, 0, sizeof s_dstat);
@@ -8195,6 +8330,7 @@ int rsx_draw_engine_init(u32 width, u32 height)
     g.decoded_textures_valid = 0;
     g_rsx_surface_sync.read = eng_sync_read;
     g_rsx_surface_sync.written = eng_sync_written;
+    g_rsx_surface_sync.skip = eng_sync_skip;
     g.ready = 1;
     fprintf(stderr, "[rsx engine] register-file draw engine up (%ux%u)\n",
             g.width, g.height);

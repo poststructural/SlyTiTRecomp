@@ -252,6 +252,49 @@ int main(int argc, char** argv)
     transfer(1, PIC_A, PITCH, 0, 0, 0, 0x01400000u, PITCH, 0, 0, 190, 360); label(); run_fifo();
     CHECK(vm_read32(a) == 0xFF000000u && vm_read32(a + 359 * PITCH + 189 * 4) == 0xFF000000u, "a small target drawn after the copies is what a copy of it gets");
 
+    puts("-- the scene to the SPUs' smoothing and back, a frame later, while the port smooths (two places in turn)");
+    {
+        const int was = rsx_smooth_mode();
+        const u32 place[2] = { PIC_A, PIC_B };
+        surface(0, SURF);
+        for (u32 mode = 0; mode < 2; mode++) {
+            const int keep = mode == 0;      /* first as the title does it, then smoothed by the port */
+            g_rsx_smooth = keep ? RSX_SMOOTH_TITLE : RSX_SMOOTH_SMAA;
+            u32 out = 0, kept = 0;
+            for (u32 n = 0; n < 30; n++) {
+                const u32 to = place[n & 1], from = place[~n & 1];
+                vm_write32(IO_EA + to, 0xDEADBEEFu);
+                picture(0x40u + n);
+                transfer(1, to, PITCH, 0, 0, 0, SURF, PITCH, 0, 0, W, H); label(); run_fifo();
+                if (vm_read32(IO_EA + to) == 0xDEADBEEFu) out++;
+                transfer(0, SURF, PITCH, 0, 0, 1, from, PITCH, 0, 0, W, H); label();
+                scissor(8, 8, 16, 16); clear(0xFF00FF00u, 0xF0u); scissor(0, 0, W, H); run_fifo();
+                kept += gpu_pixel(600, 280) == colour(600, 280, 0x40u + n) && gpu_pixel(1239, 680) == colour(1239, 680, 0x40u + n);
+            }
+            if (keep) CHECK(!out, "the title smooths: every picture is brought out (%u were not)", out);
+            else {
+                CHECK(out == 30, "the port smooths: %u of 30 pictures are not brought out", out);
+                CHECK(kept == 30, "the GPU keeps its own picture in %u of 30", kept);
+            }
+        }
+        fill(IO_EA + 0x00C00000u, 0);
+        transfer(1, 0x00C00000u, 640, 0, 0, 0, SURF, PITCH, 1000, 400, 160, 90); label(); run_fifo();
+        { u32 f = 0; const u32 n = wrong(IO_EA + 0x00C00000u, 640, 160, 90, 1000, 400, 0x40u + 29u, &f);
+          CHECK(n < 160 * 90 / 10, "a piece of the scene is still the scene (%u pixels on its edges smoothed)", n); }
+        /* The title gives the place to something else, such as a film's planes: it stays as the title wrote it. */
+        fill(IO_EA + place[1], 0x12345678u);
+        transfer(0, SURF2, 640, 0, 0, 1, place[1], 640, 0, 0, 160, 90); label(); run_fifo();
+        { u32 bad = 0; for (u32 i = 0; i < W * H; i++) bad += vm_read32(IO_EA + place[1] + i * 4) != 0x12345678u;
+          CHECK(!bad && vm_read32(VRAM + SURF2) == 0x12345678u, "a place put to another use keeps what the title wrote: %u words changed", bad); }
+        picture(0x31);
+        transfer(1, place[1], PITCH, 0, 0, 0, SURF, PITCH, 0, 0, W, H); label(); run_fifo();
+        check_picture("and the scene is copied there again after that", IO_EA + place[1], 0x31);
+        g_rsx_smooth = RSX_SMOOTH_TITLE;      /* switched in the menu: the next picture is the title's again */
+        picture(0x32); transfer(1, place[0], PITCH, 0, 0, 0, SURF, PITCH, 0, 0, W, H); label(); run_fifo();
+        check_picture("the title smooths again: brought out at once", IO_EA + place[0], 0x32);
+        g_rsx_smooth = was;
+    }
+
     puts("-- a smaller picture in the corner of a larger target, read as a texture of its own size (Rioichi's running blur)");
     {
         static const u32 old[4] = { 0xFF101010u, 0xFF202020u, 0xFF303030u, 0xFF404040u }, one[4] = { 0xFFFF0000u, 0xFF00FF00u, 0xFF0000FFu, 0xFFFFFF00u },

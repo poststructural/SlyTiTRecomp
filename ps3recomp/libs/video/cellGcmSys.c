@@ -1557,18 +1557,25 @@ static void gcm_sync_store(u32 location, u32 offset, const u8* src, u32 len)
 {
     rsx_tiled_write(&s_gcm_mem, location, offset, src, len);
 }
-static void nv3089_sync(u32 bpp, int dst_local, u32 dst_offset, u32 dst_pitch)
+/* 1: the engine has dealt with the copy, and there is none to make. `whole`: no
+ * clip, no scaling. */
+static int nv3089_sync(u32 bpp, int dst_local, u32 dst_offset, u32 dst_pitch, int whole)
 {
-    if (!g_rsx_surface_sync.read || !rsx_draw_engine_enabled()) return;
+    if (!g_rsx_surface_sync.read || !rsx_draw_engine_enabled()) return 0;
     const u32 out_w = s_nv3089.out_sz & 0xFFFF, out_h = s_nv3089.out_sz >> 16, in_pitch = s_nv3089.in_fmt & 0xFFFF;
     const u64 u = nv3089_origin(s_nv3089.in_uv & 0xFFFF), v = nv3089_origin(s_nv3089.in_uv >> 16);
     const u32 x0 = (u32)(u >> 20), x1 = (u32)((u + (u64)(out_w - 1u) * s_nv3089.ds_dx) >> 20);
     const u32 y0 = (u32)(v >> 20), y1 = (u32)((v + (u64)(out_h - 1u) * s_nv3089.dt_dy) >> 20);
+    if (whole && bpp == 4u && g_rsx_surface_sync.skip &&
+        g_rsx_surface_sync.skip(s_nv3089.src_dma != 0xFEED0001u ? RSX_LOCATION_LOCAL : RSX_LOCATION_MAIN,
+                                s_nv3089.in_off + y0 * in_pitch + x0 * bpp, in_pitch, out_w * bpp, out_h,
+                                dst_local ? RSX_LOCATION_LOCAL : RSX_LOCATION_MAIN, dst_offset, dst_pitch)) return 1;
     g_rsx_surface_sync.read(s_nv3089.src_dma != 0xFEED0001u ? RSX_LOCATION_LOCAL : RSX_LOCATION_MAIN,
                             s_nv3089.in_off + y0 * in_pitch + x0 * bpp, in_pitch,
                             (x1 - x0 + 1u) * bpp, y1 - y0 + 1u, gcm_sync_store);
     g_rsx_surface_sync.written(dst_local ? RSX_LOCATION_LOCAL : RSX_LOCATION_MAIN, dst_offset, dst_pitch,
                                out_w * bpp, out_h, gcm_sync_store);
+    return 0;
 }
 
 static void nv3089_blit(void)
@@ -1651,7 +1658,7 @@ static void nv3089_blit(void)
         const u32 sw = (u32)((nv3089_origin(u0b) + (u64)(out_w - 1u) * s_nv3089.ds_dx) >> 20) + 1u;
         u8* trow = stiled ? gcm_rows(sw * 4u) : NULL;
         if (stiled && !trow) return;
-        nv3089_sync(4u, 1, s_nv309e.offset, out_w * 4u);
+        nv3089_sync(4u, 1, s_nv309e.offset, out_w * 4u, 0);
         /* Copy words verbatim through raw pointers rather than vm_read32/
          * vm_write32: this moves ~500k pixels per blit and several blits run per
          * frame, and the two byte swaps would cancel anyway. */
@@ -1726,7 +1733,9 @@ static void nv3089_blit(void)
     u32 dbpp = (s_gcm2d.color_fmt == 4u /* R5G6B5 */) ? 2u
              : (s_gcm2d.color_fmt == 1u /* Y8 */)     ? 1u : 4u;
     u32 bpp = (sbpp == dbpp) ? sbpp : 4u;
-    nv3089_sync(bpp, dst_local, s_gcm2d.dst_offset + out_y * dst_pitch + out_x * bpp, dst_pitch);
+    if (nv3089_sync(bpp, dst_local, s_gcm2d.dst_offset + out_y * dst_pitch + out_x * bpp, dst_pitch,
+                    s_nv3089.ds_dx == 0x100000u && s_nv3089.dt_dy == 0x100000u && out_x >= cx0 && out_y >= cy0 &&
+                    out_x + out_w <= cx1 && out_y + out_h <= cy1)) return;
     /* NV3089_ROWCOPY (default 1): an unscaled blit copies a row at a time.
      * The per-pixel loop pays a vm_read32 and a vm_write32 per pixel -- the
      * bounds and null-store checks, the store hooks, a reservation lookup and
