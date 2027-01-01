@@ -16,6 +16,7 @@ menu writes the same file (Options, PC). It is made at the first start, with eve
 | Graphics | soft_shadows | true, false | true | Soft Shadows | from the next start |
 | General | skip_logos | true, false | false | Skip Logos | from the next start; the health warning stays |
 | General | background | run, mute, pause | run | In Background | at once: what the game does while another program is in front |
+| Archipelago | mode | off, all, mine, tracker | off | Archipelago | at once; the pause menu's item from the next start ([archipelago.md](archipelago.md)) |
 | General | console | true, false | false | not in the menu | from the next start: a window that follows the log |
 
 | Controller | deadzone | 0 to 40 (percent) | 8 | Controls, Stick Dead Zone | at once |

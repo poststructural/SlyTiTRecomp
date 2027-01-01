@@ -79,6 +79,9 @@ under Options, PC, Controls.
 edge smoothing, soft shadows, controls, FPS counter, skipping the logos and what happens when the game is
 in the background. They are saved in `settings.ini` beside the game. Delete that file to start over.
 
+**Archipelago (experimental).** The game can show the messages and a tracker of an Archipelago game. It is off at first: see
+[docs/archipelago.md](docs/archipelago.md).
+
 The game saves by itself at certain points. Quitting does not save.
 
 ## Reporting a problem

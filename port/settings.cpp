@@ -26,6 +26,7 @@ const SettingInfo SETTING[SETTINGS] = {
     {"General", "console", "false", "SLY4_CONSOLE", "A text window that shows the log while the game runs, for finding faults: true or false. Counts from the next start.", "true|false"},
     {"Controller", "deadzone", "8", "PAD_DEADZONE", "How far a stick has to move before it counts, in percent: 0 to 40.", nullptr},
     {"Controller", "motion", "auto", "SLY4_MOTION", "For the few scenes played by tilting or shaking the controller. auto takes its motion sensor if it has one, and the right stick; stick takes the right stick alone; off is a controller lying still.", "auto|stick|off"},
+    {"Archipelago", "mode", "off", "SLY4_ARCHIPELAGO", "Experimental. What the Sly 4 Client of an Archipelago game may show: all shows every message and the tracker, mine only messages about you, tracker no messages.", "off|all|mine|tracker"},
 };
 
 const char* smoothing_for(const std::string& a, const std::string& scale)

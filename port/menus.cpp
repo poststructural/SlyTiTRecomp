@@ -10,6 +10,7 @@
 #include "keys.h"
 #include "startup.h"
 #include "background.h"
+#include "archipelago.h"
 #include "rsx_draw_engine.h"
 #include "rsx_host_mouse.h"
 #include "ppu_recomp.h"
@@ -78,7 +79,7 @@ void file_read(ppu_context* ctx)
     if (logging()) fprintf(stderr, "[menu] read of %s: %u wanted, %u got\n", path_of(file), want, (unsigned)ctx->gpr[3]);
     if ((uint32_t)ctx->gpr[3] != want - MENU_ROOM) return;          /* a failed read stays one */
     bool fixed[SETTINGS]; for (int i = 0; i < SETTINGS; i++) fixed[i] = g_settings.fixed((SettingId)i);
-    const bool ok = menu_add(path_of(file), vm_base + to, want - MENU_ROOM, fixed);
+    const bool ok = menu_add(path_of(file), vm_base + to, want - MENU_ROOM, fixed, archipelago_on());
     fprintf(stderr, "[menu] %s: %s\n", path_of(file), ok ? "our items added" : "not laid out as expected, left as it is");
     ctx->gpr[3] = want;
 }
@@ -92,7 +93,7 @@ const char* const PAGE_NAME[PAGES] = {"Common.3DElements.Options_PC", "Common.3D
 uint32_t PAGE_HASH[PAGES];
 const uint32_t H_OPTIONS = xmb_hash("Options"), H_PAUSE = xmb_hash("Pause"), H_TITLE = xmb_hash("MainPauseMenu"), H_PC = xmb_hash("PC"), H_QUIT = xmb_hash("QuitGame"),
                H_RESET = xmb_hash("ResetDefaults"), H_YES = xmb_hash("Yes"), H_NO = xmb_hash("No"), H_KEEP = xmb_hash("Keep"), H_BACK = xmb_hash("GoBack"),
-               H_CONTROLS = xmb_hash("PcControls"), H_DEVICE = xmb_hash("PcKeysDevice"), H_GROUP = xmb_hash("PcKeysGroup"), H_SWAP = xmb_hash("Swap"), H_BOTH = xmb_hash("Both"), H_CANCEL = xmb_hash("Cancel");
+               H_CONTROLS = xmb_hash("PcControls"), H_DEVICE = xmb_hash("PcKeysDevice"), H_GROUP = xmb_hash("PcKeysGroup"), H_SWAP = xmb_hash("Swap"), H_BOTH = xmb_hash("Both"), H_CANCEL = xmb_hash("Cancel"), H_TRACKER = xmb_hash("PcTracker");
 constexpr uint32_t TEXTS = 0x4000;
 uint32_t s_texts;                       /* guest memory for names and texts; asked from the game's allocator once */
 Fn s_message, s_pad;
@@ -214,6 +215,7 @@ std::string shown(SettingId id, const std::string& v)
         case SET_SCALE: return v == "1" ? "1x (720p)" : v == "2" ? "2x (1440p)" : v == "3" ? "3x (2160p)" : v + "x";
         case SET_ANTIALIASING: return v == "auto" ? "Auto" : v == "smaa" ? "SMAA" : v == "fxaa" ? "FXAA" : "$STR_OFF";
         case SET_BACKGROUND: return v == "mute" ? "No Sound" : v == "pause" ? "Pause" : "Keep Running";
+        case SET_ARCHIPELAGO: return v == "all" ? "All Messages" : v == "mine" ? "My Messages" : v == "tracker" ? "Tracker Only" : "$STR_OFF";
         default: return v == "true" ? "$STR_ON" : v == "false" ? "$STR_OFF" : v;
     }
 }
@@ -226,7 +228,8 @@ std::string description(int row)
         "Auto is the game's own at 1x, and SMAA above that.",
         "Softer shadow edges than the game's own. Counts from the next start.", "Shows the pictures a second in a corner.",
         "Leaves out the two company logos at the start.",
-        "What the game does while another program is in front."};
+        "What the game does while another program is in front.",
+        "Experimental. Messages and a tracker from the Sly 4 Client. The pause menu's item comes at the next start."};
     if (row == MENU_COUNT) return "Keys and buttons.";
     if (row > MENU_COUNT) return "Puts this page back to its defaults.";
     const SettingId id = MENU_ROWS[row].id;
@@ -271,6 +274,7 @@ void use(SettingId id)
         case SET_MONITOR: window_point(); s_place = true; s_display = true; break;
         case SET_FPS_COUNTER: fps_counter(v == "true"); break;
         case SET_BACKGROUND: background_mode(v); break;
+        case SET_ARCHIPELAGO: archipelago_mode(v); break;
         case SET_DEADZONE: keys_apply(); break;
         default: break;                 /* the shadows and the logos count from the next start */
     }
@@ -460,6 +464,11 @@ bool message(ppu_context* ctx, uint32_t type, uint32_t frame)
     if (!menu() || !ready(ctx)) return false;
     const uint32_t page = page_frame(ctx), h = hash_of(page), item = hash_of(frame);
     if (s_quit) return type == 5 || type == 6 || type == 9 || type == 10 || type == 11;      /* on the way out */
+    if (archipelago_tracker_open()) {       /* it covers the pause menu */
+        if (type == 6) { sound(ctx, CUE_BACK); archipelago_tracker(false); }
+        if (type == 5 || type == 10 || type == 11) { sound(ctx, CUE_SWITCH); archipelago_turn(type == 11 ? -1 : 1); }
+        return type == 5 || type == 6 || type == 10 || type == 11;
+    }
     switch (our(h)) {
         case P_PC: return pc_message(ctx, type, frame, page);
         case P_KEYS: return keys_message(ctx, type, frame, page);
@@ -483,6 +492,7 @@ bool message(ppu_context* ctx, uint32_t type, uint32_t frame)
         sound(ctx, CUE_SELECT); sound(ctx, CUE_PAGE); wish_is_now(); s_pc_item = frame; remember(1, frame, false); open_page(ctx, P_PC); return true;
     }
     if ((h == H_PAUSE || h == H_TITLE) && item == H_OPTIONS) give_back();
+    if (h == H_PAUSE && item == H_TRACKER) { sound(ctx, CUE_SELECT); if (archipelago_on()) archipelago_tracker(true); return true; }
     if ((h == H_PAUSE || h == H_TITLE) && item == H_QUIT) {
         s_quit_from = title() ? vm_read8(vm_read32(menu() + 8) + 1) : vm_read8(menu() + 0x1F);
         sound(ctx, CUE_SELECT); sound(ctx, CUE_PAGE); s_quit_item = frame; remember(0, frame, false); open_page(ctx, P_QUIT); return true;
@@ -521,6 +531,7 @@ void each_frame(ppu_context* ctx)
     keys_where(where());
     if (!s_texts) return;
     const uint32_t page = page_frame(ctx); const Page p = our(hash_of(page)); on_plate(ctx, page, p);
+    if (archipelago_tracker_open() && hash_of(page) != H_PAUSE) archipelago_tracker(false);      /* the menu closed under it */
     if (s_waiting) wait_for_key(ctx, page, p == P_KEYS);
     if (!s_trying && !s_quit) return; const ULONGLONG now = GetTickCount64();
     static ULONGLONG said;
@@ -594,6 +605,7 @@ void menus_start()
     if (!g_settings.fixed(SET_MONITOR)) window_point();
     if (g_settings.on(SET_FPS_COUNTER)) fps_counter(true);
     background_mode(g_settings.value[SET_BACKGROUND]);
+    archipelago_mode(g_settings.value[SET_ARCHIPELAGO]);
     rsx_host_window_close_ask(may_close);
 }
 

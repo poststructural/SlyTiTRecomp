@@ -81,7 +81,7 @@ void common(Xmb& x, const bool fixed[])
 }
 
 /* The item Options once more, with our name; in the title menu each item has its place, in the pause menu they line up by themselves. */
-void quit_item(Xmb& x, const char* list_path)
+void quit_item(Xmb& x, const char* list_path, bool tracker)
 {
     const uint32_t at = x.find(list_path); if (!at) { x.ok = false; return; }
     /* not the whole list: its size is of a kind that is not copied */
@@ -89,21 +89,21 @@ void quit_item(Xmb& x, const char* list_path)
     XmbNode last = x.copy(x.u32(kids + 4 * (n - 1))), before = x.copy(x.u32(kids + 4 * (n - 2))); if (!x.ok) return;
     XmbNode item = named(last, "QuitGame", "Quit Game");
     if (last.attr("position")) item.place(0, 2 * last.y() - before.y());
-    x.add(at, {item});
+    if (tracker) x.add(at, {named(last, "PcTracker", "Archipelago"), item}); else x.add(at, {item});
 }
 }
 
 bool menu_file(const char* path) { return which(path) != NONE; }
 
-bool menu_add(const char* path, uint8_t* data, uint32_t n, const bool fixed[SETTINGS])
+bool menu_add(const char* path, uint8_t* data, uint32_t n, const bool fixed[SETTINGS], bool tracker)
 {
     const std::vector<uint8_t> was(data, data + n);
     memset(data + n, 0, MENU_ROOM);
     Xmb x(data, n, n + MENU_ROOM);
     if (x.ok) switch (which(path)) {
         case COMMON: common(x, fixed); break;
-        case FRONT_END: quit_item(x, "FrontEnd.3DElements.MainPauseMenu.Menu.Menu"); break;
-        case IN_GAME: quit_item(x, "InGame.3DElements.Pause.Menu"); break;
+        case FRONT_END: quit_item(x, "FrontEnd.3DElements.MainPauseMenu.Menu.Menu", false); break;
+        case IN_GAME: quit_item(x, "InGame.3DElements.Pause.Menu", tracker); break;
         default: x.ok = false;
     }
     if (!x.ok) { memcpy(data, was.data(), n); memset(data + n, 0, MENU_ROOM); return false; }

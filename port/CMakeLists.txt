@@ -233,6 +233,10 @@ add_executable(${PROJECT_NAME}
     menus.cpp
     background.cpp
     fps_counter.cpp
+    overlay.cpp
+    ap_feed.cpp
+    ap_view.cpp
+    archipelago.cpp
     ${PS3RECOMP_SCAFFOLD}
     ${HLE_NID_TABLE}
     ${RECOMP_SOURCES}

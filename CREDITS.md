@@ -23,6 +23,11 @@ and Lincoln16yyy. Their work is described in `ps3recomp\CONTRIBUTORS.md`.
 native port of the same game, with a Vulkan renderer (MIT licence). Its published notes on how the game starts,
 plays its films and uses the SPUs helped us find and fix several faults. Thank you for writing them down.
 
+## Archipelago
+
+The experimental messages and tracker are for [Archipelago](https://github.com/ArchipelagoMW/Archipelago), the multiworld randomizer by its many
+contributors (MIT licence). None of its code is in the port. Thank you for building something so many games can share.
+
 ## Parts inside the toolkit
 
 | What | By | Licence |

@@ -25,16 +25,17 @@ int main(int argc, char** argv)
         if (d.empty()) { printf("no %s\n", on_disk.c_str()); return 2; }
         const uint32_t size = (uint32_t)d.size(); const auto was = d; d.resize(size + MENU_ROOM);
         int before = 0, after = 0; bool good = true, good0 = true; { std::vector<uint8_t> seen(size); auto c = was; Xmb x(c.data(), size, size); walk(x, x.u32(0x14), 0, seen, good0, before); }
-        check(menu_file(path.c_str()) && menu_add(path.c_str(), d.data(), size, fixed), n);
+        check(menu_file(path.c_str()) && menu_add(path.c_str(), d.data(), size, fixed, true), n);
         Xmb x(d.data(), size, size); x.n = x.u32(0xC); std::vector<uint8_t> seen(x.n); walk(x, x.u32(0x14), 0, seen, good, after);
         printf("       %d nodes, now %d; %u bytes more\n", before, after, x.n - size); check(good0 && good && x.ok, "every offset is met once, every parent is right, attributes in order");
-        for (const char* p : {"Common.3DElements.Options_PC.Menu.PcFps", "Common.3DElements.Options_PC.Data.PcControls", "Common.3DElements.Options_PCKeys.Data.PcKey6", "Common.3DElements.Options_PCKeys.Menu.PcKeysDevice", "Common.3DElements.Options_PCTaken.Menu.Menu.Both", "Common.3DElements.Options_PCKeysReset.Menu.Menu.Yes", "Common.3DElements.Options_Quit.Menu.Menu.Msg", "Common.3DElements.Options.Menu.Menu.PC"}) if (*n == 'C') check(x.find(p) != 0, p);
+        for (const char* p : {"Common.3DElements.Options_PC.Menu.PcFps", "Common.3DElements.Options_PC.Data.PcControls", "Common.3DElements.Options_PC.Menu.PcArchipelago", "Common.3DElements.Options_PCKeys.Data.PcKey6", "Common.3DElements.Options_PCKeys.Menu.PcKeysDevice", "Common.3DElements.Options_PCTaken.Menu.Menu.Both", "Common.3DElements.Options_PCKeysReset.Menu.Menu.Yes", "Common.3DElements.Options_Quit.Menu.Menu.Msg", "Common.3DElements.Options.Menu.Menu.PC"}) if (*n == 'C') check(x.find(p) != 0, p);
         if (*n != 'C') check(x.find(*n == 'F' ? "FrontEnd.3DElements.MainPauseMenu.Menu.Menu.QuitGame" : "InGame.3DElements.Pause.Menu.QuitGame") != 0, "QuitGame");
+        if (*n == 'I') check(x.find("InGame.3DElements.Pause.Menu.PcTracker") != 0, "PcTracker");
         if (FILE* f = fopen((on_disk + ".new").c_str(), "wb")) { fwrite(d.data(), 1, x.n, f); fclose(f); }
         /* a changed or cut file must be refused or handled, never read or written outside */
         srand(3); int refused = 0; bool kept = true;
         for (int k = 0; k < 2000; k++) { auto b = was; for (int j = 0; j < 8; j++) b[rand() % (k % 2 ? size : 4096 < size ? 4096 : size)] = (uint8_t)rand(); const uint32_t s = k % 3 ? size : rand() % size; b.resize(s); const auto c = b; b.resize(s + MENU_ROOM);
-            if (!menu_add(path.c_str(), b.data(), s, fixed)) { refused++; kept &= !memcmp(b.data(), c.data(), s); } }
+            if (!menu_add(path.c_str(), b.data(), s, fixed, true)) { refused++; kept &= !memcmp(b.data(), c.data(), s); } }
         printf("       2000 damaged files: %d refused\n", refused); check(kept, "a refused file is left as it was");
     }
     check(!menu_file("Scripts/UI/MiniGames.xmb") && menu_file("SCRIPTS\\UI\\InGame.XMB"), "other files are not touched");

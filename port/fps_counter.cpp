@@ -3,7 +3,7 @@
 #include <windows.h>
 #include <d3d12.h>
 #include "startup.h"
-#include "rsx_draw_engine.h"
+#include "overlay.h"
 
 static void draw(const rsx_overlay_frame* f, void*)
 {
@@ -30,4 +30,4 @@ static void draw(const rsx_overlay_frame* f, void*)
     auto* list = (ID3D12GraphicsCommandList*)f->list; const D3D12_CPU_DESCRIPTOR_HANDLE to{(SIZE_T)f->target};
     list->ClearRenderTargetView(to, BLACK, n, dark); list->ClearRenderTargetView(to, WHITE, n, light);
 }
-void fps_counter(bool on) { rsx_overlay_set(on ? draw : nullptr, nullptr); }
+void fps_counter(bool on) { overlay_layer(OVERLAY_FPS, on ? draw : nullptr); }

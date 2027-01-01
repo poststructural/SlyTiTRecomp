@@ -18,7 +18,7 @@ struct IniText {
 /* The whole text in its place in one step: a crash or a full disk leaves the old file. */
 bool ini_write(const std::string& path, const std::string& text);
 
-enum SettingId { SET_FPS, SET_MODE, SET_MONITOR, SET_WINDOW_SIZE, SET_VSYNC, SET_SCALE, SET_ANTIALIASING, SET_SOFT_SHADOWS, SET_FPS_COUNTER, SET_SKIP_LOGOS, SET_BACKGROUND, SET_CONSOLE, SET_DEADZONE, SET_MOTION, SETTINGS };
+enum SettingId { SET_FPS, SET_MODE, SET_MONITOR, SET_WINDOW_SIZE, SET_VSYNC, SET_SCALE, SET_ANTIALIASING, SET_SOFT_SHADOWS, SET_FPS_COUNTER, SET_SKIP_LOGOS, SET_BACKGROUND, SET_CONSOLE, SET_DEADZONE, SET_MOTION, SET_ARCHIPELAGO, SETTINGS };
 enum class From { Default, File, Environment, CommandLine };
 
 struct SettingInfo {
