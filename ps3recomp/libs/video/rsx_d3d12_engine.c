@@ -5692,12 +5692,23 @@ static u32 eng_temporal_target(u32* slot, DXGI_FORMAT fmt, u32 w, u32 h)
 /* The scene's depth into its copy, if more draws went into it than into the
  * copy kept so far this frame (see s_scene_depth): for a temporal upscaler,
  * and for ReShade (eng_reshade_depth). */
+static void eng_scene_depth_target(void)
+{
+    if (eng_reshade_on() && g_rsx_reshade_depth && s_depth_pso && s_width && s_height)
+        eng_temporal_target(&s_up_z_obj, DXGI_FORMAT_R32_FLOAT, sc_dim(s_width), sc_dim(s_height));
+}
 static void eng_scene_depth_keep(void)
 {
     if (((s_up_mode < RSX_UPSCALE_TAA || !s_split) && !(eng_reshade_on() && g_rsx_reshade_depth)) || !s_depth_pso || s_zdraws <= s_zkept) return;
     EngObj* z = eng_owner(s_scene_depth);
     const u32 rw = sc_dim(s_width), rh = sc_dim(s_height);
     if (!z || !z->has_dsv || z->w < rw || z->h < rh) return;
+    /* The object tables are the walker's: the encoder thread takes the target
+     * the last present left (eng_scene_depth_target), or keeps nothing. */
+    if (s_enc_on && GetCurrentThreadId() == s_enc_tid) {
+        const EngObj* have = eng_obj(s_up_z_obj);
+        if (!have || have->w != rw || have->h != rh) return;
+    }
     const u32 zc = eng_temporal_target(&s_up_z_obj, DXGI_FORMAT_R32_FLOAT, rw, rh);
     EngObj* zo = eng_obj(zc);
     z = eng_owner(s_scene_depth);
@@ -5744,8 +5755,7 @@ static void eng_scene_depth_keep(void)
  * by (dxgi.dll beside the game). While on:
  *   - a submit waits for the present handed to the thread before it
  *     (eng_present_order), so Present comes between two frames' work;
- *   - frame generation is off (eng_read_scale), the encoder thread too (the
- *     depth is kept while the records are encoded);
+ *   - frame generation is off (eng_read_scale);
  *   - the scene's depth is kept before the title clears it, as for the
  *     temporal upscalers (eng_scene_depth_keep), and just before Present it
  *     is drawn into a depth target of its own (eng_reshade_depth): D32_FLOAT,
@@ -7526,8 +7536,9 @@ static void eng_batch_submit(void)
  * walker needs the list -- a present, a readback, resources made again -- it
  * drains the encoder first. Not used while the scene is drawn at another
  * size than the frame (an upscaler): that code makes and releases objects as
- * it encodes, and reads the draw engine's view; nor with frame generation or
- * ReShade (eng_enc_wanted).
+ * it encodes, and reads the draw engine's view; nor with frame generation
+ * (eng_enc_wanted). For ReShade it keeps the scene's depth as it encodes, in
+ * a target the walker has made (eng_scene_depth_target).
  * Opt-in from its start (d8665b2b) as new code; on by default now, as the
  * Vulkan engine's encoder is. */
 #define ENG_PUB 16u
@@ -7615,8 +7626,7 @@ static int eng_enc_wanted(void)
         const char* e = getenv("RSX_ENCODE_THREAD");
         g_rsx_encode_thread = !(e && e[0] == '0');   /* on unless RSX_ENCODE_THREAD=0 */
     }
-    /* (nor for ReShade: the scene's depth is kept as the records are encoded) */
-    return g_rsx_encode_thread && s_ready && !s_split && s_up_mode < RSX_UPSCALE_TAA && !s_fg_on && !eng_reshade_on();
+    return g_rsx_encode_thread && s_ready && !s_split && s_up_mode < RSX_UPSCALE_TAA && !s_fg_on;
 }
 /* The records so far, to the encoder. */
 static void eng_enc_publish(void)
@@ -8461,6 +8471,7 @@ static void eng_submit(u32 present_surface, int wait)
         if (disp_obj) { disp_obj->disp = 1; disp_obj->out_draw = 0; disp_obj->res_fresh = 0; disp_obj->res_full = 0; }
         s_present_no++;
         s_zdraws = s_zkept = 0;
+        eng_scene_depth_target();   /* the encoder is drained here */
         eng_jitter_next();
     }
 
