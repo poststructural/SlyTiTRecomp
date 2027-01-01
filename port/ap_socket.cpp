@@ -5,6 +5,7 @@
 #endif
 #include <windows.h>
 #include <winhttp.h>
+#include <bcrypt.h>
 #include "ap_socket.h"
 #include <atomic>
 #include <cstdio>
@@ -13,6 +14,7 @@
 #include <thread>
 #ifdef _MSC_VER
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "bcrypt.lib")
 #endif
 
 namespace {
@@ -80,4 +82,12 @@ std::unique_ptr<ApSocket> ap_connect(const ApAddress& a, std::string& why)
         : error == ERROR_WINHTTP_CANNOT_CONNECT || error == ERROR_WINHTTP_TIMEOUT ? "The server does not answer. Check the address and the number after the colon."
         : error == ERROR_WINHTTP_SECURE_FAILURE ? "The server's certificate is not valid." : "The server did not let the game in. Check the address and the number after the colon.";
     return nullptr;
+}
+
+/* Declared in ap_world.h; here because this is the file that knows Windows. */
+void ap_sha256(const std::string& s, uint8_t out[32])
+{
+    memset(out, 0, 32);
+    static const BCRYPT_ALG_HANDLE sha = [] { BCRYPT_ALG_HANDLE h = nullptr; BCryptOpenAlgorithmProvider(&h, BCRYPT_SHA256_ALGORITHM, nullptr, 0); return h; }();
+    BCryptHash(sha, nullptr, 0, (PUCHAR)s.data(), (ULONG)s.size(), out, 32);
 }

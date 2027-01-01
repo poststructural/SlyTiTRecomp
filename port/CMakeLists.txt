@@ -341,6 +341,7 @@ if(WIN32)
         gdi32
         winmm
         winhttp
+        bcrypt
     )
 endif()
 
