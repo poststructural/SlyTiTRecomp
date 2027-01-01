@@ -84,6 +84,9 @@ Speed, squares and the loading standstill (runs 006 to 010; tests in libs/video/
   the memory. Also: a second copy in one frame is seen. port/tests/blit_test.c: 5 checks fail before, 0 after. In the game: the hot air over a
   torch was a black panel (torch_fix_before_after_126_127.png).
 - 005e571 the same without a walk of the whole texture cache at every copy. blit_test: 0 fail. In the game: Japan holds 60.
+- (2027-01-01) a texture smaller than the target at its address, with the same pitch, is a copy of the target's top-left corner (color_corner, D3D12
+  only). Before, the whole target was bound: the blur of Rioichi's run, 160x90 where a 320x180 target was kept, turned the screen black but for a
+  quarter. port/tests/blit_test.c: 3 checks fail before, 0 after. In the game: 30, 60, and 60 with 2x and SMAA.
 - 5d0590a RSX_PICK also prints the format, filter and wrap of each texture unit. Diagnosis only.
 - 864b6eb RSX_SHADOW_PAIRS=<fp-struct> lists the draws that read one shadow map both compared and as plain colour. Diagnosis only (rsx_replay).
 - 19f67a4 SPU_LINE_RING=<hex address> keeps the last 1024 writes of one lock line and prints them when an ACQUIRE gives up. Diagnosis only, off without the setting.

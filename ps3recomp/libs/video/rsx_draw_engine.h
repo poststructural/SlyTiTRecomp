@@ -191,6 +191,11 @@ typedef struct rsx_draw_backend {
      * when the backend cannot. The engine binds the copy, with the unit's
      * crossbar, in place of the live target. */
     u32  (*color_snapshot)(void* user, u32 surface);
+    /* A copy of the top-left w x h (guest pixels) of a colour target as it
+     * stands at this point of the stream, for a texture that is smaller than
+     * the target its bytes are in; 0 when the backend cannot. NULL: such a
+     * texture is bound to the whole target. */
+    u32  (*color_corner)(void* user, u32 surface, u32 w, u32 h);
     /* Occlusion queries (NV4097 ZPASS reports). query_begin returns a fresh
      * zeroed sample counter (0 when the backend has none); query_set routes
      * the samples that pass the depth/stencil tests in the following draws

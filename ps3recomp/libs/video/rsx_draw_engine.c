@@ -162,6 +162,7 @@ typedef struct {
     int in_memory;          /* guest memory holds this whole picture */
     int refresh;            /* and a copy has changed it there since: see eng_surfaces_refresh */
     int copied;             /* a 2D copy has written into its memory since it was last drawn */
+    struct { u32 w, h, tex; } corner;   /* the backend's copy of its top-left w x h, or 0: eng_surface_corner */
     u32 drawn_frame, under; /* g.frames + 1 of the last look at the guest bytes under it, and their hash */
 } eng_surface;
 
@@ -1011,6 +1012,7 @@ static u32 eng_surface_get(u32 location, u32 offset, u32 want_w, u32 want_h,
     s->feedback_alpha = 0;
     s->drawn = 0;
     s->in_memory = s->refresh = s->copied = 0;
+    s->corner.tex = 0;
     if (s->handle) g.be->color_target_release(g.be->user, s->handle);
     s->location = location; s->offset = offset;
     s->w = want_w; s->h = want_h; s->fmt = want_fmt;
@@ -1074,6 +1076,7 @@ static void eng_surface_drawn(eng_surface* s, u32 color_format)
     if (!s->drawn || s->drawn_frame != g.frames + 1u) { s->drawn_frame = g.frames + 1u; s->under = eng_surface_under(s); }
     if (!++s_drawn_serial) s_drawn_serial = 1;
     s->drawn = s_drawn_serial;
+    s->corner.tex = 0;
     s->in_memory = 0;
     if (s->copied) { s->copied = 0; s_targets_gen++; }   /* it is the newest again: eng_copy_over_target */
     s->drawn_format = color_format & 0x1Fu;
@@ -1132,6 +1135,7 @@ static void eng_surfaces_refresh(void)
         eng_surface* s = &g.surfaces[i];
         if (!s->refresh) continue;
         s->refresh = 0;
+        s->corner.tex = 0;
         const int smooth = rsx_smooth_mode();
         /* The whole picture: the image it has, smoothed here instead. Smaller
          * ones take what was written, as always. */
@@ -6403,6 +6407,31 @@ static int eng_copy_over_target(const rsx_dsp_texture* t, const eng_surface* s)
     return s->copied && (t->width > s->w || t->height > s->h || t->pitch != s->pitch);
 }
 
+/* A texture smaller than the target at its address, with the same rows, is the
+ * target's top-left corner: a title may draw a smaller picture into the memory
+ * of a larger one (eng_surface_get keeps the larger). Bound whole, the picture
+ * shrank by the difference and what lay around it came along. Sly Cooper:
+ * Thieves in Time draws the blur of Rioichi's run at 160x90 where its glow is
+ * at 320x180; the whole screen went black but for a quarter. 0: bind the
+ * target itself. */
+static u32 eng_surface_corner(eng_surface* s, const rsx_dsp_texture* t, u32 base_fmt)
+{
+    if (!g.be->color_corner || t->cubemap || t->dimension != 2u || !(t->format & 0x20u) || !t->width || !t->height ||
+        t->pitch != s->pitch || t->width > s->w || t->height > s->h || (t->width == s->w && t->height == s->h)) return 0;
+    /* of the same pixels */
+    if (s->fmt == RSX_BE_FMT_R8G8B8A8 ? base_fmt != 0x85u && base_fmt != 0x9Eu
+                                      : s->fmt != RSX_BE_FMT_R16G16B16A16F || base_fmt != 0x9Au) return 0;
+    if (!s->corner.tex || s->corner.w != t->width || s->corner.h != t->height) {
+        s->corner.tex = g.be->color_corner(g.be->user, s->handle, t->width, t->height);
+        s->corner.w = t->width; s->corner.h = t->height;
+        static u32 logs = 0;
+        if (s->corner.tex && PS3_LOG_FIRST(logs, 4))
+            fprintf(stderr, "[rsx engine] a %ux%u texture is the corner of the %ux%u target at %u:0x%08X\n",
+                    t->width, t->height, s->w, s->h, s->location, s->offset);
+    }
+    return s->corner.tex;
+}
+
 static u32 sink_bind_textures(const u32* target_slots, u32 n_targets,
                               u32 current_zslot,
                               u32 textures[RSX_BE_MAX_TEXTURES],
@@ -6515,11 +6544,12 @@ static u32 sink_bind_textures(const u32* target_slots, u32 n_targets,
         if (unused_own) continue;   /* bound to nothing: the program never reads it */
         if (textures[u]) continue;
         if (sampled >= 0) {
+            const u32 corner = eng_surface_corner(&g.surfaces[sampled], &t, base_fmt);
+            const u32 whole = corner ? corner : g.surfaces[sampled].handle;
             const u32 view = g.be->surface_view
-                ? g.be->surface_view(g.be->user, g.surfaces[sampled].handle,
-                                     t.remap & 0xFFFFu, t.format)
+                ? g.be->surface_view(g.be->user, whole, t.remap & 0xFFFFu, t.format)
                 : 0;
-            textures[u] = view ? view : g.surfaces[sampled].handle;
+            textures[u] = view ? view : whole;
             continue;
         }
         /* A Z16 shadow map, as depth or as its two bytes. */

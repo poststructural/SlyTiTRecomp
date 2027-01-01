@@ -350,7 +350,7 @@ typedef struct { u32 surface, remap, format, view; } EngView;
 typedef enum {
     ENG_REC_DRAW, ENG_REC_CLEAR_COLOR, ENG_REC_CLEAR_DS, ENG_REC_DEPTH_RESOLVE,
     ENG_REC_COLOR_COPY, ENG_REC_CLEAR_DS_RECT, ENG_REC_UPLOAD, ENG_REC_CLEAR_COLOR_MASKED,
-    ENG_REC_SMOOTH
+    ENG_REC_SMOOTH, ENG_REC_COLOR_CORNER
 } EngRecKind;
 
 typedef struct {
@@ -1217,6 +1217,8 @@ static void eng_collect_retired(void)
 static void eng_enc_drain(void);
 static struct { u32 surface, snap; } s_snapshots[32];
 static u32 s_snapshot_count;
+static struct { u32 surface, w, h, snap; } s_corners[32];   /* eng_color_corner */
+static u32 s_corner_count;
 
 static void eng_obj_release(void* user, u32 handle)
 {
@@ -1235,6 +1237,12 @@ static void eng_obj_release(void* user, u32 handle)
         s_snapshots[i] = s_snapshots[--s_snapshot_count];
         eng_obj_release(NULL, snap);
         break;
+    }
+    for (u32 i = 0; i < s_corner_count;) {
+        if (s_corners[i].surface != handle) { i++; continue; }
+        const u32 snap = s_corners[i].snap;
+        s_corners[i] = s_corners[--s_corner_count];
+        eng_obj_release(NULL, snap);
     }
     /* Any view cut from this object stops being valid with it. */
     for (u32 i = 0; i < s_view_count; i++)
@@ -3225,6 +3233,7 @@ static void eng_shutdown(void* user)
     eng_pso_list_shutdown();
     for (u32 i = 0; i < s_obj_count; i++) { RELEASE(s_obj[i].res); memset(&s_obj[i], 0, sizeof s_obj[i]); }
     s_snapshot_count = 0;
+    s_corner_count = 0;
     s_obj_count = s_obj_free_count = s_retired_count = 0;
     for (u32 i = 0; i < s_ntheap; i++) { RELEASE(s_theap[i].heap); free(s_theap[i].m.fr); memset(&s_theap[i], 0, sizeof s_theap[i]); }
     s_ntheap = 0;
@@ -3554,6 +3563,41 @@ static u32 eng_color_snapshot(void* user, u32 surface)
     EngRecord* r = eng_rec_new();
     memset(r, 0, sizeof *r);
     r->kind = ENG_REC_COLOR_COPY;
+    r->depth = surface;
+    r->resolve_dst = dst;
+    return dst;
+}
+
+/* The top-left w x h of a colour target as it stands at this point in the
+ * stream. One copy texture per source and size. */
+static u32 eng_color_corner(void* user, u32 surface, u32 w, u32 h)
+{
+    (void)user;
+    const EngObj* t = eng_owner(surface);
+    if (!t || !w || !h) return 0;
+    const u32 gw = w, gh = h;
+    if (eng_obj_scaled(surface)) { w = sc_dim(w); h = sc_dim(h); }
+    if (w > t->w || h > t->h) return 0;
+    if (s_rec_count >= ENG_MAX_RECORDS) { s_dropped++; return 0; }
+    u32 slot = 0, dst = 0;
+    while (slot < s_corner_count && (s_corners[slot].surface != surface || s_corners[slot].w != gw || s_corners[slot].h != gh)) slot++;
+    if (slot < s_corner_count) {
+        const EngObj* d = eng_obj(s_corners[slot].snap);
+        if (d && d->res && d->w == w && d->h == h && d->fmt == t->fmt) dst = s_corners[slot].snap;
+    } else if (slot >= sizeof s_corners / sizeof s_corners[0]) return 0;
+    if (!dst) {
+        ID3D12Resource* r = make_texture(t->fmt, w, h, 1, 1, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, NULL);
+        dst = eng_obj_add(r, OBJ_SNAPSHOT, t->fmt, w, h, 1, 1, D3D12_RESOURCE_STATE_COPY_DEST);
+        if (!dst) return 0;
+        s_obj[dst - 1].gw = gw; s_obj[dst - 1].gh = gh;
+        eng_write_srv(dst, r, t->fmt, 1, 1, D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING);
+        if (slot == s_corner_count) s_corner_count++;
+        else eng_obj_release(NULL, s_corners[slot].snap);
+        s_corners[slot].surface = surface; s_corners[slot].w = gw; s_corners[slot].h = gh; s_corners[slot].snap = dst;
+    }
+    EngRecord* r = eng_rec_new();
+    memset(r, 0, sizeof *r);
+    r->kind = ENG_REC_COLOR_CORNER;
     r->depth = surface;
     r->resolve_dst = dst;
     return dst;
@@ -7267,6 +7311,19 @@ static void eng_encode_records(u32 to)
             bar_flush();
             CALL(s_list, CopyResource, dst->res, src->res);
             break; }
+        case ENG_REC_COLOR_CORNER: {
+            EngObj* src = eng_owner(r->depth); EngObj* dst = eng_owner(r->resolve_dst);
+            if (!src || !dst) break;
+            if (src->ms && src->ms_dirty) eng_ms_resolve((u32)(src - s_obj) + 1);
+            res_transition(src->res, &src->state, D3D12_RESOURCE_STATE_COPY_SOURCE);
+            res_transition(dst->res, &dst->state, D3D12_RESOURCE_STATE_COPY_DEST);
+            bar_flush();
+            D3D12_TEXTURE_COPY_LOCATION to = {0}, from = {0};
+            to.pResource = dst->res;   to.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            from.pResource = src->res; from.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            const D3D12_BOX box = { 0, 0, 0, dst->w, dst->h, 1 };
+            CALL(s_list, CopyTextureRegion, &to, 0, 0, 0, &from, &box);
+            break; }
         case ENG_REC_DEPTH_RESOLVE: {
             EngObj* src = eng_owner(r->depth); EngObj* dst = eng_owner(r->resolve_dst);
             ID3D12PipelineState* pso = eng_depth_copy_pso(r->resolve_packed, 0);
@@ -8764,6 +8821,7 @@ static const rsx_draw_backend s_engine_backend = {
     .depth_snapshot_rgba8 = eng_depth_snapshot_rgba8,
     .depth_snapshot_z16   = eng_depth_snapshot_z16,
     .color_snapshot       = eng_color_snapshot,
+    .color_corner         = eng_color_corner,
     .query_begin          = eng_query_begin,
     .query_set            = eng_query_set,
     .query_report         = eng_query_report,

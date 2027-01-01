@@ -3,7 +3,7 @@
  * title's NV3062/NV3089 commands copy it to main memory in strips of 1024 columns, and the CPU side
  * looks at main memory when the label behind the copy arrives, as the title's SPUs do.
  * Then the way back, a copy inside video memory, stale surfaces, a copy of the scene read as a texture where a
- * small target once was (the shimmer above a torch), and an occlusion report. */
+ * small target once was (the shimmer above a torch), a small picture in the corner of a larger target, and an occlusion report. */
 #include "../../ps3recomp/libs/video/rsx_d3d12_engine.c"
 #include "rsx_test_programs.h"
 #include "../../ps3recomp/libs/video/cellGcmSys.h"
@@ -114,10 +114,10 @@ static u32 gpu_pixel(u32 x, u32 y)   /* of the GPU's image of SURF, the first 12
     return (u32)b[3] << 24 | (u32)b[0] << 16 | (u32)b[1] << 8 | b[2];
 }
 
-/* The 1280x720 picture at `tex` in video memory, drawn over the whole of OUT and copied to PIC_A. */
+/* The picture at `tex` in video memory (w x h, `pitch` bytes a row), drawn over the whole of OUT and copied to PIC_A. */
 #define OUT     0x00C00000u
 #define PROG    0x01F00000u
-static void textured(u32 tex)
+static void textured_size(u32 tex, u32 w, u32 h, u32 pitch)
 {
     static const float v[24] = { -1, -1, .5f, 1,  0, 1, 0, 1,   3, -1, .5f, 1,  2, 1, 0, 1,   -1, 3, .5f, 1,  0, -1, 0, 1 };
     for (u32 i = 0; i < 24; i++) { u32 u; memcpy(&u, &v[i], 4); vm_write32(IO_EA + 0x00C10000u + i * 4, u); }
@@ -128,17 +128,30 @@ static void textured(u32 tex)
     surface(0, OUT); scissor(0, 0, W, H);
     m3d(0x0A00, W << 16); m3d(0x0A04, H << 16);
     m3d(0x1E9C, 0);
-    for (u32 i = 0; i < 8; i++) { u32 w; memcpy(&w, vp + i * 4, 4); m3d(0x0B80 + i * 4, w); }
+    for (u32 i = 0; i < 8; i++) { u32 ins; memcpy(&ins, vp + i * 4, 4); m3d(0x0B80 + i * 4, ins); }
     m3d(0x1EA0, 0); m3d(0x1FF0, 0x101u); m3d(0x1FF4, 0x4000u);
     m3d(0x1740, 2u | 4u << 4 | 32u << 8); m3d(0x1680, 0x80000000u | 0x00C10000u);
     m3d(0x1760, 2u | 4u << 4 | 32u << 8); m3d(0x16A0, 0x80000000u | 0x00C10010u);
     m3d(0x1A00, tex); m3d(0x1A04, 0x1A529u); m3d(0x1A08, 0x30303u); m3d(0x1A10, 0xAAE4u); m3d(0x1A14, 0x02062000u);
-    m3d(0x1A18, W << 16 | H); m3d(0x1840, 1u << 20 | PITCH); m3d(0x1A0C, 0x80000000u);
+    m3d(0x1A18, w << 16 | h); m3d(0x1840, 1u << 20 | pitch); m3d(0x1A0C, 0x80000000u);
     m3d(0x08E4, PROG | 1u); m3d(0x1D60, 64u);
     m3d(0x0A74, 0); m3d(0x0310, 0); m3d(0x0304, 0); m3d(0x183C, 0); m3d(0x0324, 0x01010101u);
     m3d(0x1808, 5); m3d(0x1814, 2u << 24); m3d(0x1808, 0);
     m3d(0x1A0C, 0); m3d(0x1760, 2u);
     transfer(1, PIC_A, PITCH, 0, 0, 0, OUT, PITCH, 0, 0, W, H); label(); run_fifo();
+}
+static void textured(u32 tex) { textured_size(tex, W, H, PITCH); }
+/* A target of four flat quarters: top left, top right, bottom left, bottom right. */
+static void quarters(u32 offset, u32 pitch, u32 w, u32 h, const u32 c[4])
+{
+    surface(0, offset); m3d(0x0200, w << 16); m3d(0x0204, h << 16); m3d(0x020C, pitch);
+    for (u32 i = 0; i < 4; i++) { scissor(i & 1 ? w / 2 : 0, i & 2 ? h / 2 : 0, w / 2, h / 2); clear(c[i], 0xF0u); }
+}
+static void check_quarters(const char* what, u32 ea, const u32 c[4])
+{
+    u32 bad = 0, got[4];
+    for (u32 i = 0; i < 4; i++) { got[i] = vm_read32(ea + (i & 2 ? H * 3 / 4 : H / 4) * PITCH + (i & 1 ? W * 3 / 4 : W / 4) * 4); bad += got[i] != c[i]; }
+    CHECK(!bad, "%s: %08X %08X / %08X %08X", what, got[0], got[1], got[2], got[3]);
 }
 static void small_target(u32 offset, u32 pitch)   /* 190x360 in black, as the title leaves it at 0x00B20000 */
 {
@@ -238,6 +251,24 @@ int main(int argc, char** argv)
     small_target(0x01400000u, PITCH);   /* drawn again after the copies: now the target is the newest */
     transfer(1, PIC_A, PITCH, 0, 0, 0, 0x01400000u, PITCH, 0, 0, 190, 360); label(); run_fifo();
     CHECK(vm_read32(a) == 0xFF000000u && vm_read32(a + 359 * PITCH + 189 * 4) == 0xFF000000u, "a small target drawn after the copies is what a copy of it gets");
+
+    puts("-- a smaller picture in the corner of a larger target, read as a texture of its own size (Rioichi's running blur)");
+    {
+        static const u32 old[4] = { 0xFF101010u, 0xFF202020u, 0xFF303030u, 0xFF404040u }, one[4] = { 0xFFFF0000u, 0xFF00FF00u, 0xFF0000FFu, 0xFFFFFF00u },
+                         two[4] = { 0xFF00FFFFu, 0xFFFF00FFu, 0xFFFFFFFFu, 0xFF800000u };
+        const u32 at = 0x01610000u, pitch = 1280u;
+        quarters(at, pitch, 320, 180, old);
+        textured_size(at, 320, 180, pitch); check_quarters("320x180, all of the target", a, old);
+        quarters(at, pitch, 160, 90, one);
+        textured_size(at, 160, 90, pitch); check_quarters("160x90 in its corner", a, one);
+        quarters(at, pitch, 160, 90, two);
+        textured_size(at, 160, 90, pitch); check_quarters("drawn again: the new picture", a, two);
+        textured_size(at, 160, 90, pitch); check_quarters("read twice", a, two);
+        { const u32 both[4] = { two[3], old[1], old[2], old[3] };   /* the larger target is still there around it */
+          textured_size(at, 320, 180, pitch);
+          u32 got[4]; for (u32 i = 0; i < 4; i++) got[i] = vm_read32(a + (i & 2 ? H * 3 / 4 : H * 3 / 8) * PITCH + (i & 1 ? W * 3 / 4 : W * 3 / 8) * 4);
+          CHECK(!memcmp(got, both, sizeof got), "the larger target keeps the rest: %08X %08X / %08X %08X", got[0], got[1], got[2], got[3]); }
+    }
 
     puts("-- occlusion reports as the title takes them (0x00548714, 0x00548A90)");
     {
