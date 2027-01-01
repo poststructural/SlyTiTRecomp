@@ -1,12 +1,17 @@
-**New in 0.1.3**
+**New in 0.1.4**
+
+- Steadier 60 at 2x and 3x, and whenever Edge Smoothing is SMAA, FXAA or Off. The game no longer copies every
+  picture out of the graphics card for a smoothing step it does not use there.
+- Less slowdown with ReShade, which RecompLauncher's Looks use.
+- If 60 still drops for longer stretches, please send the newest file from the `logs` folder with your report, and
+  say which processor you have and whether you play with a Look or ReShade.
+
+**From 0.1.3**
 
 - In Japan, the screen no longer goes black while Rioichi runs. Thank you for the report. His leap between
   spires has not been tried yet, so please say if something looks wrong there.
 - Fewer short freezes. The game now keeps the shaders it has made, so a place you have already played no longer
   stops for them. The first start after this update still makes them once.
-- Known: some PCs drop to 40 to 50 frames a second for longer stretches at 60. This is still being looked into.
-  If it happens to you, please send the newest file from the `logs` folder with your report, and say whether
-  you play with one of RecompLauncher's Looks or ReShade.
 
 **From 0.1.2**
 
