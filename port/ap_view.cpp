@@ -135,13 +135,13 @@ void lay(const rsx_overlay_frame* f, const Picture& p, float x, float y, float a
 }
 
 /* ---- what it looks like ---- */
-struct Fonts { int height = 0; HFONT small = nullptr, body = nullptr, title = nullptr; } s_fonts;
+struct Fonts { int height = 0; HFONT fine = nullptr, body = nullptr, title = nullptr; } s_fonts;
 int unit(int px) { return std::max(1, px * s_fonts.height / 1080); }                  /* sizes are for a window of 1080 lines */
 void fonts(int height)
 {
     if (s_fonts.height == height) return;
-    for (HFONT f : {s_fonts.small, s_fonts.body, s_fonts.title}) if (f) DeleteObject(f);
-    s_fonts.height = height; s_fonts.small = make_font(std::max(unit(23), 12), FW_NORMAL); s_fonts.body = make_font(std::max(unit(27), 13), FW_SEMIBOLD); s_fonts.title = make_font(std::max(unit(42), 18), FW_BOLD);
+    for (HFONT f : {s_fonts.fine, s_fonts.body, s_fonts.title}) if (f) DeleteObject(f);
+    s_fonts.height = height; s_fonts.fine = make_font(std::max(unit(23), 12), FW_NORMAL); s_fonts.body = make_font(std::max(unit(27), 13), FW_SEMIBOLD); s_fonts.title = make_font(std::max(unit(42), 18), FW_BOLD);
 }
 Picture toast(const std::string& text, int window_w)
 {
@@ -169,7 +169,7 @@ Picture board(const ApFeed& feed, int turned, int ww, int wh)
     if (!beside.empty()) c.text(m + tw + unit(28), y + th - bh - unit(4), c.fit(wide(beside), right - m - tw - unit(160)), 0xFFFFFF);
     y += th + unit(8); c.box(m, y, right, y + std::max(1, unit(2)), LINE, 255); y += unit(18);
 
-    c.font(s_fonts.small); const int sh = c.height(), foot = c.h - unit(22) - sh;
+    c.font(s_fonts.fine); const int sh = c.height(), foot = c.h - unit(22) - sh;
     c.text(m, foot, n > 1 ? L"Select: next page      Back: close" : L"Back: close", GREY);
 
     if (p.kind == ApPage::Overview) {
