@@ -1,4 +1,14 @@
-**New in 0.1.2**
+**New in 0.1.3**
+
+- In Japan, the screen no longer goes black while Rioichi runs. Thank you for the report. His leap between
+  spires has not been tried yet, so please say if something looks wrong there.
+- Fewer short freezes. The game now keeps the shaders it has made, so a place you have already played no longer
+  stops for them. The first start after this update still makes them once.
+- Known: some PCs drop to 40 to 50 frames a second for longer stretches at 60. This is still being looked into.
+  If it happens to you, please send the newest file from the `logs` folder with your report, and say whether
+  you play with one of RecompLauncher's Looks or ReShade.
+
+**From 0.1.2**
 
 - Experimental: the game can show the messages of an [Archipelago](https://archipelago.gg) game ("You sent 100 Coins to Nic") and a
   tracker in the pause menu. It is off at first: Options, PC, Archipelago. It needs the Sly 4 world for Archipelago, 0.2.0 or newer, which is a
