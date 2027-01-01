@@ -50,6 +50,7 @@
 #include <string.h>
 #include <math.h>
 #include <io.h>
+#include <fcntl.h>
 #include <direct.h>
 
 #include "rsx_draw_engine.h"
@@ -59,6 +60,7 @@
 #include "rsx_present_pace.h"
 #include "rsx_hdr_display.h"
 #include "rsx_warmup.h"
+#include "rsx_dxbc_file.h"
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -2160,6 +2162,23 @@ static HRESULT eng_create_pso(const D3D12_GRAPHICS_PIPELINE_STATE_DESC* pd, ID3D
     return hr;
 }
 
+/* A file of the bytecode cache as a blob; NULL when there is none or it is
+ * damaged (rsx_dxbc_file.h). */
+static ID3DBlob* eng_dxbc_read(const char* path)
+{
+    FILE* f = fopen(path, "rb");
+    if (!f) return NULL;
+    ID3DBlob* blob = NULL;
+    fseek(f, 0, SEEK_END); const long n = ftell(f); fseek(f, 0, SEEK_SET);
+    u8* b = n > 0 ? (u8*)malloc((size_t)n) : NULL;
+    const size_t code = b && fread(b, 1, (size_t)n, f) == (size_t)n ? rsx_dxbc_file_code(b, (size_t)n) : 0;
+    fclose(f);
+    if (code && SUCCEEDED(D3DCreateBlob((SIZE_T)code, &blob))) memcpy(CALL0(blob, GetBufferPointer), b, code);
+    if (!code) fprintf(stderr, "[rsx engine/d3d12] shader cache: %s is damaged, not used\n", path);
+    free(b);
+    return blob;
+}
+
 /* The programs the list names, by checksum: the bytecode cache's files (read
  * on first use) and the engine's own snapshot-copy shader. */
 typedef struct { u32 id[4]; char* path; ID3DBlob* blob; } PsoProg;
@@ -2175,14 +2194,7 @@ static ID3DBlob* pso_program(const u32* id)
         PsoProg* p = &s_pso_prog[i];
         if (memcmp(p->id, id, 16)) continue;
         if (!p->blob && p->path) {
-            FILE* f = fopen(p->path, "rb");
-            if (f) {
-                fseek(f, 0, SEEK_END); const long n = ftell(f); fseek(f, 0, SEEK_SET);
-                if (n > 0 && SUCCEEDED(D3DCreateBlob((SIZE_T)n, &p->blob)) &&
-                    fread(CALL0(p->blob, GetBufferPointer), 1, (size_t)n, f) != (size_t)n)
-                    RELEASE(p->blob);
-                fclose(f);
-            }
+            p->blob = eng_dxbc_read(p->path);
             free(p->path); p->path = NULL;
         }
         b = p->blob;
@@ -2394,19 +2406,21 @@ static void eng_pso_list_init(void)
     snprintf(path, sizeof path, "%s/pipelines.bin", dir);
     FILE* f = fopen(path, "rb");
     u32 cap = 0, bad = 0;
+    long whole = -1;   /* where the last whole entry ends */
     if (f) {
         char head[16];
         u32 words = 0;
         if (fread(head, 1, sizeof head, f) == sizeof head && !memcmp(head, kPsoMagic, 8) &&
             (memcpy(&words, head + 8, 4), words == PSO_REC_WORDS)) {
             EngPsoRec r;
-            while (fread(r.w, sizeof r.w, 1, f) == 1) {
+            for (whole = ftell(f); fread(r.w, sizeof r.w, 1, f) == 1; whole = ftell(f)) {
                 /* A second header in the middle: a list written by a build
                  * that wrote one per session. Step over it and go on. */
                 if (!memcmp(r.w, kPsoMagic, 8)) {
                     if (fseek(f, -(long)(sizeof r.w - 16u), SEEK_CUR) != 0) break;
                     continue;
                 }
+                if (r.w[9] > 16u) continue;   /* more vertex inputs than there are: damaged */
                 int added;
                 EngPsoSlot* s = pso_put(&r, &added);
                 if (!s) break;
@@ -2423,6 +2437,16 @@ static void eng_pso_list_init(void)
             bad = 1;   /* another layout: kept aside, a new list started */
         }
         fclose(f);
+    }
+    /* Half an entry at the end (the PC went off while it was written): taken
+     * off, or every later one would be read from the wrong place. */
+    if (whole >= 0 && !bad) {
+        const int fd = _open(path, _O_RDWR | _O_BINARY);
+        if (fd >= 0) {
+            const long size = _filelength(fd);
+            if (size > whole && size - whole < (long)sizeof(EngPsoRec)) _chsize(fd, whole);
+            _close(fd);
+        }
     }
     if (bad) {
         char old[1100];
@@ -3726,14 +3750,7 @@ static ID3DBlob* eng_shader(const char* hlsl, int stage, const char* what)
     if (cache_dir) {
         const u64 key = fnv1a64("dxbc-v1", 7, hash ^ (u64)(stage + 1) * 0x9E3779B97F4A7C15ull);
         snprintf(cpath, sizeof cpath, "%s/%s_%016llx.dxbc", cache_dir, what, (unsigned long long)key);
-        FILE* cf = fopen(cpath, "rb");
-        if (cf) {
-            fseek(cf, 0, SEEK_END); long n = ftell(cf); fseek(cf, 0, SEEK_SET);
-            if (n > 0 && SUCCEEDED(D3DCreateBlob((SIZE_T)n, &blob))) {
-                if (fread(CALL0(blob, GetBufferPointer), 1, (size_t)n, cf) != (size_t)n) RELEASE(blob);
-            }
-            fclose(cf);
-        }
+        blob = eng_dxbc_read(cpath);
     }
     if (!blob) {
         snprintf(name, sizeof name, "%s %016llx", what, (unsigned long long)hash);
@@ -3742,7 +3759,10 @@ static ID3DBlob* eng_shader(const char* hlsl, int stage, const char* what)
             char tmp[1100]; snprintf(tmp, sizeof tmp, "%s.tmp", cpath);
             FILE* cf = fopen(tmp, "wb");
             if (cf) {
+                u8 tail[RSX_DXBC_FILE_TAIL];
+                rsx_dxbc_file_tail(CALL0(blob, GetBufferPointer), CALL0(blob, GetBufferSize), tail);
                 fwrite(CALL0(blob, GetBufferPointer), 1, CALL0(blob, GetBufferSize), cf);
+                fwrite(tail, 1, sizeof tail, cf);
                 fclose(cf);
                 remove(cpath); rename(tmp, cpath);
             }

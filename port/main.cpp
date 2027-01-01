@@ -540,17 +540,6 @@ int main(int argc, char** argv)
     { const char* e = getenv("SLY4_FRAME_VBLANKS"); g_frame_vblanks = e ? (uint32_t)atoi(e) : sixty ? 1u : 2u; }
     if (sixty && !getenv("GCM_FLIP_LABEL_LATE")) _putenv_s("GCM_FLIP_LABEL_LATE", "1");
 
-    /* Compiled shaders and the list of pipelines met so far, beside the exe. The next start builds them ahead, on
-     * threads of the lowest priority. Without it each start built about 200 again as they were first drawn, 40 to
-     * 70 ms of standstill each time an opaque one was not ready. */
-    if (getenv("SLY4_SHADER_CACHE") && !getenv("PS3RECOMP_DXBC_CACHE")) {   /* off until tested */
-        char exe[MAX_PATH] = "";
-        GetModuleFileNameA(nullptr, exe, sizeof exe - 1);
-        const std::string dir(exe);
-        if (const size_t cut = dir.find_last_of("\\/"); cut != std::string::npos)
-            _putenv_s("PS3RECOMP_DXBC_CACHE", (dir.substr(0, cut) + "\\shader_cache").c_str());
-    }
-
     /* Build extensions (port_extension.h): null unless one is registered. */
     if (auto prepare = port_extension()->prepare) prepare(elf.c_str());
 

@@ -116,6 +116,9 @@ Speed, squares and the loading standstill (runs 006 to 010; tests in libs/video/
 - b867e6c The same test inside the fragment program, for a card or driver without it (PS3RECOMP_ENG_DEPTH_BOUNDS=shader forces it).
   Sly 4 uses the test for one thing: its shadows from above are drawn in two passes, near and far, and each may only touch its own range of depth.
   port/tests/depth_bounds_test.c; 148 saved pictures: the card's test and the fallback give the same picture at 1x and 2x.
+- Direct3D 12 engine: the bytecode cache survives damage. Each .dxbc gets a checksum behind it and is compiled again when it does not match (rsx_dxbc_file.h);
+  before, a file cut in half ended the process in CreateGraphicsPipelineState. Half an entry at the end of pipelines.bin is taken off. Files of earlier builds still count.
+  port/tests/shader_cache_test.cpp.
 
 ## Full list as first proposed
 
