@@ -1,13 +1,15 @@
 /* port/ap_view.cpp and archipelago.cpp without the game: takes what a client writes to the pipe and draws it over a grey picture.
- * ap_view_test <width> <height> <seconds until the picture> <page of the tracker, -1 for the messages> <out.bmp>. build_ap_view_test.bat */
+ * ap_view_test <width> <height> <seconds until the picture> <page of the tracker, -1 for the messages, -2 for the login page, -3 with its letters> <out.bmp>. build_ap_view_test.bat */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <d3d12.h>
 #include "../archipelago.h"
 #include "../overlay.h"
+#include "cellPad.h"
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
+uint8_t* vm_base;                       /* no game */
 #define OK(x) do { const HRESULT hr = (x); if (FAILED(hr)) { printf("FAILED: %s %08lX\n", #x, (unsigned long)hr); return 1; } } while (0)
 static rsx_overlay_fn s_fn; void rsx_overlay_set(rsx_overlay_fn fn, void*) { s_fn = fn; }      /* the engine's part */
 int main(int argc, char** argv)
@@ -29,6 +31,7 @@ int main(int argc, char** argv)
     const D3D12_CPU_DESCRIPTOR_HANDLE rtv = heap->GetCPUDescriptorHandleForHeapStart(); dev->CreateRenderTargetView(rt, nullptr, rtv);
     for (bool last = false; !last; ) {
         last = GetTickCount64() >= until;
+        if (page < -1 && !archipelago_page_open()) { archipelago_page(true); ap_page_pad(0); if (page == -3) for (int k = 0; k < 2; k++) { ap_page_pad(CELL_PAD_CTRL_CROSS); ap_page_pad(0); } }
         if (page >= 0 && !archipelago_tracker_open()) { archipelago_tracker(true); archipelago_turn(page); }
         OK(al->Reset()); OK(l->Reset(al, nullptr)); const float grey[4] = {.25f, .42f, .40f, 1}; l->ClearRenderTargetView(rtv, grey, 0, nullptr); l->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
         rsx_overlay_frame f{}; f.api = RSX_OVERLAY_D3D12; f.width = W; f.height = H; f.frames_in_flight = 4; f.device = dev; f.queue = q; f.list = l; f.format = DXGI_FORMAT_R8G8B8A8_UNORM; f.target = rtv.ptr; s_fn(&f, nullptr);

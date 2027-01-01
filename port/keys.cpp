@@ -14,6 +14,7 @@
 #include "port_extension.h"
 #include "rsx_host_mouse.h"
 #include "look_here.h"
+#include "archipelago.h"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -103,6 +104,10 @@ int host_input(void*, int focused, CellPadHostInput* out)
     if (!focused && !fake_path) { look = {}; latch = {}; click_held = true; rsx_host_mouse_capture(mouse = false); return 0; }
 
     if (const int notches = rsx_host_mouse_take_wheel()) s_wheel[notches < 0] = GetTickCount64() + 100;
+    if (archipelago_page_open()) {                      /* the keys write on it (ap_page.cpp); those still down when it closes are not the game's */
+        if (mouse) rsx_host_mouse_capture(mouse = false);
+        s_swallow_keys = true; click_held = true; latch = {}; return 0;
+    }
     const int listening = s_listen;
     if (listening >= 0) {
         float x, y; unsigned b; const bool inside = mouse || fake_path || rsx_host_mouse_pointer(&x, &y, &b);
@@ -147,13 +152,14 @@ int host_pad(u32 port, int kind, const CellPadHostPad* given, CellPadHostPad* ou
     } else if (kind == CELL_PAD_HOST_NONE) return 0;
     s_kind = kind;
     { static PadFirsts firsts; for (auto& t : firsts.look(raw)) { printf("[pad] %s\n", t.c_str()); fflush(stdout); } }
+    if (archipelago_page_open()) { uint32_t b = raw.buttons; if (raw.ly < 40) b |= CELL_PAD_CTRL_UP; if (raw.ly > 215) b |= CELL_PAD_CTRL_DOWN; if (raw.lx < 40) b |= CELL_PAD_CTRL_LEFT; if (raw.lx > 215) b |= CELL_PAD_CTRL_RIGHT; ap_page_pad(b); s_swallow_pad = true; }
     if (const int l = s_listen; l >= 0) {
         if (l == CONTROLLER) listen(PAD_INPUTS, [&](int i) { return pad_input_held(raw, i); });
         else if (raw.buttons & CELL_PAD_CTRL_CIRCLE) { if (!s_clear_first) { s_cancel = true; s_listen = -1; } }
         s_swallow_pad = true;
     }
     if (s_swallow_pad) {
-        bool any = s_listen >= 0; for (int i = 0; i < PAD_INPUTS && !any; i++) any = pad_input_held(raw, i);
+        bool any = s_listen >= 0 || archipelago_page_open(); for (int i = 0; i < PAD_INPUTS && !any; i++) any = pad_input_held(raw, i);
         s_swallow_pad = any; latch = {};
         if (any) { *out = raw; out->buttons = 0; out->lx = out->ly = out->rx = out->ry = 128; out->l2 = out->r2 = 0; return 1; }
     }

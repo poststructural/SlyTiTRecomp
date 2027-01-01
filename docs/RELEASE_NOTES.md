@@ -5,6 +5,8 @@
 - Less slowdown with ReShade, which RecompLauncher's Looks use.
 - If 60 still drops for longer stretches, please send the newest file from the `logs` folder with your report, and
   say which processor you have and whether you play with a Look or ReShade.
+- Experimental: the game connects to an [Archipelago](https://archipelago.gg) room by itself. Options, PC, Archipelago, then Cross or Return, is
+  where the server and your name go. The separate Sly 4 Client is no longer needed, and still works.
 
 **From 0.1.3**
 

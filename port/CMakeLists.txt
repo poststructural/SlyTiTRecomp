@@ -237,6 +237,12 @@ add_executable(${PROJECT_NAME}
     overlay.cpp
     ap_feed.cpp
     ap_view.cpp
+    ap_world.cpp
+    ap_session.cpp
+    ap_socket.cpp
+    ap_link.cpp
+    ap_form.cpp
+    ap_page.cpp
     archipelago.cpp
     ${PS3RECOMP_SCAFFOLD}
     ${HLE_NID_TABLE}
@@ -290,7 +296,7 @@ if(WIN32 AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/app.rc")
     target_sources(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/app.rc")
 endif()
 
-set_source_files_properties(keys.cpp pad_log.cpp bindings.cpp motion.cpp startup.cpp game_script.cpp menus.cpp PROPERTIES INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/libs/input")
+set_source_files_properties(keys.cpp ap_page.cpp pad_log.cpp bindings.cpp motion.cpp startup.cpp game_script.cpp menus.cpp PROPERTIES INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/libs/input")
 target_include_directories(${PROJECT_NAME} PRIVATE
     "${RECOMP_DIR}"                            # the generated ppu_recomp.h
     "${LIBSRE_DIR}"
@@ -334,6 +340,8 @@ if(WIN32)
         user32
         gdi32
         winmm
+        winhttp
+        bcrypt
     )
 endif()
 

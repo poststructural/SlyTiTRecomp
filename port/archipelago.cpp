@@ -1,4 +1,4 @@
-/* The way in for the Sly 4 Client: a named pipe of this PC alone, which the client writes lines to (docs/archipelago.md).
+/* The way in for the separate Sly 4 Client: a named pipe of this PC alone, which the client writes lines to (docs/archipelago.md).
  * The game's own state is not touched here: the client does that, as it does without these messages. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -41,10 +41,12 @@ DWORD WINAPI listen(LPVOID)
         DWORD got; ResetEvent(o.hEvent);
         while (s_on && finish(pipe, o, ConnectNamedPipe(pipe, &o), got)) {
             fprintf(stderr, "[archipelago] the client has connected\n");
-            { std::lock_guard<std::mutex> g(s_lock); s_feed.opened(); }
+            bool rival; { std::lock_guard<std::mutex> g(s_lock); rival = ap_link_wanted(); if (!rival) s_feed.opened(); }
+            if (rival) ap_link_rival(true);         /* both would change the same save: the game's own connection waits */
             static char b[4096];
-            while (s_on && (ResetEvent(o.hEvent), finish(pipe, o, ReadFile(pipe, b, sizeof b, nullptr, &o), got))) { std::lock_guard<std::mutex> g(s_lock); s_feed.bytes(b, got); }
-            { std::lock_guard<std::mutex> g(s_lock); if (s_feed.refused) fprintf(stderr, "[archipelago] the client speaks another version\n"); s_feed.closed(); }
+            while (s_on && (ResetEvent(o.hEvent), finish(pipe, o, ReadFile(pipe, b, sizeof b, nullptr, &o), got))) { std::lock_guard<std::mutex> g(s_lock); if (!rival) s_feed.bytes(b, got); }
+            if (rival) ap_link_rival(false);
+            else { std::lock_guard<std::mutex> g(s_lock); if (s_feed.refused) fprintf(stderr, "[archipelago] the client speaks another version\n"); s_feed.closed(); }
             fprintf(stderr, "[archipelago] the client has gone\n");
             DisconnectNamedPipe(pipe); ResetEvent(o.hEvent);
         }
@@ -63,12 +65,13 @@ void archipelago_mode(const std::string& mode)
     const bool on = show != ApShow::Off;
     { std::lock_guard<std::mutex> g(s_lock); s_feed.show = show; if (show == ApShow::Off || show == ApShow::Tracker) { s_feed.waiting.clear(); s_feed.shown.clear(); s_feed.skipped = 0; } }
     if (!on && !s_thread) return;
-    if (!on) s_open = false;
+    if (!on) { s_open = false; archipelago_page(false); ap_link_leave(); }
     if (!s_wake) s_wake = CreateEventA(nullptr, FALSE, FALSE, nullptr);
     s_on = on; overlay_layer(OVERLAY_ARCHIPELAGO, on ? ap_view_draw : nullptr);
     if (!s_thread) s_thread = CreateThread(nullptr, 1 << 20, listen, nullptr, 0, nullptr); else SetEvent(s_wake);
 }
 bool archipelago_on() { return s_on; }
+bool archipelago_connected() { std::lock_guard<std::mutex> g(s_lock); return s_feed.client; }
 void archipelago_tracker(bool open) { if (open) s_turned = 0; s_open = open; }
 bool archipelago_tracker_open() { return s_open; }
 void archipelago_turn(int pages) { s_turned += pages; }

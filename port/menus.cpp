@@ -229,11 +229,11 @@ std::string description(int row)
         "Softer shadow edges than the game's own. Counts from the next start.", "Shows the pictures a second in a corner.",
         "Leaves out the two company logos at the start.",
         "What the game does while another program is in front.",
-        "Experimental. Messages and a tracker from the Sly 4 Client. The pause menu's item comes at the next start."};
+        "$BUTTON_X Server and Name    $BUTTON_LEFT $BUTTON_RIGHT Messages"};
     if (row == MENU_COUNT) return "Keys and buttons.";
     if (row > MENU_COUNT) return "Puts this page back to its defaults.";
     const SettingId id = MENU_ROWS[row].id;
-    if (g_settings.fixed(id)) return "Fixed for this session by the way the game was started.";
+    if (g_settings.fixed(id) && id != SET_ARCHIPELAGO) return "Fixed for this session by the way the game was started.";
     if (id == SET_WINDOW_SIZE && s_wish[SET_MODE] != "windowed") return "Only for the window mode Window.";
     if (needs_yes(id) && s_wish[id] != g_settings.value[id]) return "$BUTTON_X Use this now";
     return WHAT[row];
@@ -329,7 +329,13 @@ bool pc_message(ppu_context* ctx, uint32_t type, uint32_t frame, uint32_t page)
         show_pc(ctx, page, H_RESET); if (ask) { s_pc_row = frame; try_wishes(ctx); }
         return true;
     }
-    const SettingId id = MENU_ROWS[row].id; if (g_settings.fixed(id)) return true;
+    const SettingId id = MENU_ROWS[row].id;
+    if (type == 5 && id == SET_ARCHIPELAGO) {           /* left and right choose the messages, Cross opens the page to connect on */
+        sound(ctx, CUE_SELECT); if (!archipelago_on() && !g_settings.fixed(id)) { change(id, "all"); show_pc(ctx, page, hash_of(frame)); }
+        if (archipelago_on()) archipelago_page(true);
+        return true;
+    }
+    if (g_settings.fixed(id)) return true;
     if (type == 5 && needs_yes(id)) { if (s_wish[id] == g_settings.value[id]) return true; sound(ctx, CUE_SELECT); s_pc_row = frame; try_wishes(ctx); return true; }
     const auto all = choices(id); size_t i = 0; while (all[i] != s_wish[id]) i++;
     if (all.size() < 2) return true;
@@ -464,6 +470,7 @@ bool message(ppu_context* ctx, uint32_t type, uint32_t frame)
     if (!menu() || !ready(ctx)) return false;
     const uint32_t page = page_frame(ctx), h = hash_of(page), item = hash_of(frame);
     if (s_quit) return type == 5 || type == 6 || type == 9 || type == 10 || type == 11;      /* on the way out */
+    if (archipelago_page_open()) return type == 5 || type == 6 || type == 9 || type == 10 || type == 11;     /* it takes the keys itself */
     if (archipelago_tracker_open()) {       /* it covers the pause menu */
         if (type == 6) { sound(ctx, CUE_BACK); archipelago_tracker(false); }
         if (type == 5 || type == 10 || type == 11) { sound(ctx, CUE_SWITCH); archipelago_turn(type == 11 ? -1 : 1); }
@@ -492,7 +499,7 @@ bool message(ppu_context* ctx, uint32_t type, uint32_t frame)
         sound(ctx, CUE_SELECT); sound(ctx, CUE_PAGE); wish_is_now(); s_pc_item = frame; remember(1, frame, false); open_page(ctx, P_PC); return true;
     }
     if ((h == H_PAUSE || h == H_TITLE) && item == H_OPTIONS) give_back();
-    if (h == H_PAUSE && item == H_TRACKER) { sound(ctx, CUE_SELECT); if (archipelago_on()) archipelago_tracker(true); return true; }
+    if (h == H_PAUSE && item == H_TRACKER) { sound(ctx, CUE_SELECT); if (archipelago_on()) { if (archipelago_connected()) archipelago_tracker(true); else archipelago_page(true); } return true; }
     if ((h == H_PAUSE || h == H_TITLE) && item == H_QUIT) {
         s_quit_from = title() ? vm_read8(vm_read32(menu() + 8) + 1) : vm_read8(menu() + 0x1F);
         sound(ctx, CUE_SELECT); sound(ctx, CUE_PAGE); s_quit_item = frame; remember(0, frame, false); open_page(ctx, P_QUIT); return true;
@@ -532,6 +539,7 @@ void each_frame(ppu_context* ctx)
     if (!s_texts) return;
     const uint32_t page = page_frame(ctx); const Page p = our(hash_of(page)); on_plate(ctx, page, p);
     if (archipelago_tracker_open() && hash_of(page) != H_PAUSE) archipelago_tracker(false);      /* the menu closed under it */
+    if (archipelago_page_open() && hash_of(page) != H_PAUSE && p != P_PC) archipelago_page(false);
     if (s_waiting) wait_for_key(ctx, page, p == P_KEYS);
     if (!s_trying && !s_quit) return; const ULONGLONG now = GetTickCount64();
     static ULONGLONG said;
@@ -606,6 +614,7 @@ void menus_start()
     if (g_settings.on(SET_FPS_COUNTER)) fps_counter(true);
     background_mode(g_settings.value[SET_BACKGROUND]);
     archipelago_mode(g_settings.value[SET_ARCHIPELAGO]);
+    const size_t end = g_settings.path.find_last_of("\\/"); ap_link_start(end == std::string::npos ? "." : g_settings.path.substr(0, end));
     rsx_host_window_close_ask(may_close);
 }
 
@@ -616,6 +625,7 @@ static HWND game_window()
 bool menus_closing() { return s_close_since != 0; }
 void menus_frame_poll()
 {
+    if (archipelago_page_open()) ap_page_window(game_window());
     if (s_close_since) {
         const HWND w = game_window();
         if (ps3_savedata_hold()) { s_close_since = 0; if (w) PostMessageA(w, WM_CLOSE, 0, 0); }
