@@ -213,6 +213,7 @@ add_executable(${PROJECT_NAME}
     port_extension.cpp
     keys.cpp
     log_file.cpp
+    shader_cache.cpp
     pad_log.cpp
     look_here.cpp
     bindings.cpp

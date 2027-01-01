@@ -5,6 +5,7 @@
 #include "startup.h"
 #include "look_here.h"
 #include "log_file.h"
+#include "shader_cache.h"
 #include "settings.h"
 #include "bindings.h"
 #include <cstdio>
@@ -190,5 +191,17 @@ int start_up(int argc, char** argv, std::string& elf)
     const std::string lock = one_name(var("PS3_SAVEDATA_ROOT"));
     CreateMutexA(nullptr, FALSE, ("Local\\Sly4Recomp " + lock).substr(0, 250).c_str());
     if (GetLastError() == ERROR_ALREADY_EXISTS) return fault("The game is already running.");
+
+    /* Compiled shaders and the list of pipelines met so far. The next start builds them ahead, on threads of the lowest
+     * priority. Without it each start built about 290 again as they were first drawn: 1.6 s of waiting in all on a fast
+     * PC, up to 0.5 s of it in one frame. After the lock: only one game at a time may empty the folder. */
+    const char* const keep = var("SLY4_SHADER_CACHE");
+    if (var("PS3RECOMP_DXBC_CACHE")) printf("[start] shader cache %s (environment)\n", var("PS3RECOMP_DXBC_CACHE"));
+    else if (keep && !strcmp(keep, "0")) printf("[start] shader cache off\n");
+    else {
+        const std::string dir = shader_cache_folder(data, program_id());
+        if (!dir.empty()) { _putenv_s("PS3RECOMP_DXBC_CACHE", dir.c_str()); unless_set("PS3RECOMP_GUEST_LIST", "0"); }   /* the list for developers: RSX_GUEST_REBUILD */
+        printf("[start] shader cache %s\n", dir.empty() ? "off: its folder cannot be written" : dir.c_str());
+    }
     return -1;
 }

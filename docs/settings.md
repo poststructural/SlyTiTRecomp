@@ -66,9 +66,12 @@ is for that start only: it is not written to the file, and the menu shows it gre
   or `PS3_GAME\USRDIR`. If it is not there a message says where it was looked for.
 - The log goes to `logs` in the data folder: a new file for each start, the newest 10 are kept. That is so for a double-click and for
   RecompLauncher (`RECOMPLAUNCHER` or `RECOMPLAUNCHER_DATA` is set), which gets a copy as well. If the output is redirected any other way, as the play files do, that file is the log.
+- Compiled shaders go to `shader_cache` in the data folder, so that the next start has them ready. The folder is filled as you play, made again
+  for each new build of the program, and can be deleted at any time. `SLY4_SHADER_CACHE=0` leaves it out; `PS3RECOMP_DXBC_CACHE=<folder>` names another one.
 - Lines with `[pad]` or `[cellPad]` say which controller connected, whether it has a motion sensor, and the first press of each button and first move of each stick and of the sensor.
 - No console window opens. A start that fails and a crash show a message box that names the log (not with `SLY4_NO_BOX=1`).
 - The data folder may be written in any way (letter case, slashes, relative, a slash at the end): it is the port's own folder if it is the same one.
 - Exit code 0 after a normal end, 2 when it could not start.
 
 Code: `port/settings.cpp` (the file), `port/startup.cpp` (the start), `port/menus.cpp` (the menu). Test: `port\tests\build_settings_test.bat`.
+The shader folder: `port/shader_cache.cpp`, `port\tests\build_shader_cache_test.bat`.
