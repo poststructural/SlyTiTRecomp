@@ -1,6 +1,7 @@
 #include "ap_world.h"
 #include "ap_feed.h"
 #include <algorithm>
+#include <bit>
 #include <cctype>
 #include <cstring>
 
