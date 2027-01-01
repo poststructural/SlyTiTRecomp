@@ -6,11 +6,12 @@ address and your name are typed. The port shows what the client tells it: messag
 
 It is off at first. Turn it on in the game under Options, PC, Archipelago, in RecompLauncher, or in `settings.ini` (`Archipelago/mode`):
 `all` shows every message and the tracker, `mine` only the messages about you, `tracker` no messages. Messages come at once. The tracker is the
-item **Archipelago** in the pause menu, which is there from the next start. Select turns to the next page, Back closes it.
+item **Archipelago** in the pause menu, which is there from the next start. Cross or Return turns to the next page, Circle or Escape closes it.
 
 In the tracker a full square is a check you have found, a frame one that is open to you now, a dash one that is still locked.
 
-**State:** tested with a real Archipelago server, a stand-in for the game's memory, and the drawing alone. Not yet seen in the running game.
+**State:** the messages and the tracker work in the running game (title, Paris), fed by a script. The client was tested with a real Archipelago server and a
+stand-in for the game's memory. The two have not been played together yet. In the pause menu the extra item makes Quit Game touch the frame.
 
 ## How the client talks to the game
 

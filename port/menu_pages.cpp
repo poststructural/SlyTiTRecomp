@@ -47,7 +47,7 @@ void common(Xmb& x, const bool fixed[])
 
     std::vector<XmbNode> add;
     const XmbNode n0 = *name, v0 = *value, d0 = *desc; auto px = [](XmbNode& n) { uint32_t v = 0; if (auto* a = n.attr("position")) for (int i = 0; i < 4; i++) v = v << 8 | (uint8_t)a->raw[i]; float f; memcpy(&f, &v, 4); return f; };
-    const float nx = px(*name), vx = px(*value), row = 41;
+    const float nx = px(*name), vx = px(*value), row = 38;       /* fourteen rows end where the description begins */
     if (XmbNode* m = desc->kid("Msg")) m->place(0, 605); else { x.ok = false; return; }      /* the plate has room below the game's place for it */
     page.set("name", "Options_PC"); title->set("string", "PC");
     const XmbNode reset0 = named(n0, "ResetDefaults", "$STR_RESET_DEFAULTS"); XmbNode r = reset0; names->kids.clear(); values->kids.clear();

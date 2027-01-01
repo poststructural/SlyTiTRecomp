@@ -1,10 +1,8 @@
-**New in 0.1.3**
+**New in 0.1.2**
 
-- Experimental: the game can show the messages of an Archipelago game ("You sent 100 Coins to Nic") and a tracker in the pause menu. It is off
-  at first: Options, PC, Archipelago. You also need the Sly 4 world for Archipelago, 0.2.0 or newer. You type the server's address and your name in its client.
-
-**From 0.1.2**
-
+- Experimental: the game can show the messages of an [Archipelago](https://archipelago.gg) game ("You sent 100 Coins to Nic") and a
+  tracker in the pause menu. It is off at first: Options, PC, Archipelago. It needs the Sly 4 world for Archipelago, 0.2.0 or newer, which is a
+  separate file and still being tested. The server's address and your name go into that world's client.
 - 3x resolution is sharper on a 1440p screen, and 2x is sharper on a 1080p screen.
 - The game writes a log to its `logs` folder at every start and keeps the newest 10. It names your processor,
   memory and Windows version, and shows how busy the processor and graphics card are. Please send it with a report.

@@ -170,7 +170,7 @@ Picture board(const ApFeed& feed, int turned, int ww, int wh)
     y += th + unit(8); c.box(m, y, right, y + std::max(1, unit(2)), LINE, 255); y += unit(18);
 
     c.font(s_fonts.fine); const int sh = c.height(), foot = c.h - unit(22) - sh;
-    c.text(m, foot, n > 1 ? L"Select: next page      Back: close" : L"Back: close", GREY);
+    c.text(m, foot, n > 1 ? L"Cross or Return: next page      Circle or Escape: close" : L"Circle or Escape: close", GREY);
 
     if (p.kind == ApPage::Overview) {
         c.font(s_fonts.body);
