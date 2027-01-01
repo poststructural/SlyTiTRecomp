@@ -632,7 +632,7 @@
     {
       "id": "archipelago",
       "label": "Archipelago (experimental)",
-      "help": "Shows messages and a tracker from the Sly 4 Client while you play an Archipelago game.",
+      "help": "Play an Archipelago game. The server and your name are typed in the game: Options, PC, Archipelago.",
       "group": "Archipelago",
       "choices": [
         {

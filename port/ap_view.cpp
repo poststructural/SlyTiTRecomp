@@ -8,6 +8,7 @@
 #include <d3d12.h>
 #include <d3dcompiler.h>
 #include "archipelago.h"
+#include "ap_form.h"
 #include "rsx_draw_engine.h"
 #include <algorithm>
 #include <cstdio>
@@ -174,7 +175,7 @@ Picture board(const ApFeed& feed, int turned, int ww, int wh)
 
     if (p.kind == ApPage::Overview) {
         c.font(s_fonts.body);
-        const std::string status = !feed.client ? "Open the Sly 4 Client and connect it to your server." : feed.refused ? "This Sly 4 Client does not fit this version of the game." : feed.status.empty() ? "The Sly 4 Client is connected." : feed.status;
+        const std::string status = !feed.client ? "Not connected. Options, PC, Archipelago is where the server's address and your name go." : feed.refused ? "This Sly 4 Client does not fit this version of the game." : feed.status.empty() ? "The Sly 4 Client is connected." : feed.status;
         std::vector<Word> words; int lines = std::min(lay_out(c, status, right - m, words), 2);
         for (Word& w : words) if (w.line < lines) c.text(m + w.x, y + w.line * bh, w.s, COLOUR[w.colour]);
         y += lines * bh + unit(4);
@@ -211,6 +212,45 @@ Picture board(const ApFeed& feed, int turned, int ww, int wh)
 }
 }
 
+/* The page where the server and the name are typed. */
+Picture login_page(const ApForm& form, const std::string& note, int ww, int wh)
+{
+    const int m = unit(48), h = unit(form.letters ? 720 : 600); Canvas c(std::min(ww * 92 / 100, unit(1100)), std::min(h, wh * 96 / 100)); const int right = c.w - m, e = unit(3);
+    c.box(0, 0, c.w, c.h, BLUE, 245); c.box(0, 0, c.w, e, GOLD, 255); c.box(0, c.h - e, c.w, c.h, GOLD, 255); c.box(0, 0, e, c.h, GOLD, 255); c.box(c.w - e, 0, c.w, c.h, GOLD, 255);
+    c.font(s_fonts.title); int y = unit(24); c.text(m, y, L"Archipelago", GOLD); y += c.height() + unit(14);
+    c.font(s_fonts.body); const int bh = c.height(), tall = bh + unit(18), left = m + (right - m) * 30 / 100;
+    static const wchar_t* const NAME[ApForm::FIELDS] = {L"Server", L"Player Name", L"Password"};
+    const auto frame = [&](int x0, int y0, int x1, int y1, bool on) { c.box(x0, y0, x1, y1, on ? GOLD : LINE, 255); c.box(x0 + e, y0 + e, x1 - e, y1 - e, on ? 0x173A86 : 0x06122B, 255); };
+    for (int f = 0; f < ApForm::FIELDS; f++) {
+        const bool on = form.row == f; c.text(m, y + unit(9), NAME[f], on ? GOLD : 0xFFFFFF); frame(left, y, right, y + tall, on);
+        const std::wstring all = wide(ap_utf8(form.shown(f))), before = wide(ap_utf8(form.shown(f).substr(0, on ? form.mark : 0))); const int room = right - left - unit(28);
+        size_t from = 0; while (on && from < before.size() && c.width(before.substr(from)) > room) from++;         /* a long address moves along with the mark */
+        std::wstring part = all.substr(from); while (!part.empty() && c.width(part) > room) part.pop_back();
+        if (all.empty() && !on) c.text(left + unit(14), y + unit(9), f == ApForm::SERVER ? L"archipelago.gg:38281" : f == ApForm::PASSWORD ? L"only if the room has one" : L"as in your options file", GREY);
+        else c.text(left + unit(14), y + unit(9), part, form.linked ? GREY : 0xFFFFFF);
+        if (on && !form.linked) { const int x = left + unit(14) + c.width(before.substr(from)); c.box(x, y + unit(9), x + std::max(2, unit(2)), y + unit(9) + bh, GOLD, 255); }
+        y += tall + unit(12);
+    }
+    const std::wstring line[3] = {std::wstring(L"Hide the Address: ") + (form.hide ? L"On" : L"Off"), form.linked ? L"Disconnect" : L"Connect", L"Close"};
+    if (!form.letters) for (int i = 0; i < 3; i++) { const bool on = form.row == ApForm::HIDE + i; frame(left, y, right, y + tall, on); c.text(left + unit(14), y + unit(9), line[i], on ? GOLD : 0xFFFFFF); y += tall + unit(12); }
+    else {
+        const int w = right - m, gap = unit(8);
+        for (int ly = 0; ly < ApForm::LETTER_ROWS; ly++) {
+            const int n = ly == ApForm::LETTER_ROWS - 1 ? 4 : ApForm::LETTER_COLUMNS;
+            for (int lx = 0; lx < n; lx++) {
+                const int x0 = m + w * lx / n, x1 = m + w * (lx + 1) / n - gap; const bool on = lx == form.at_x && ly == form.at_y; frame(x0, y, x1, y + tall, on);
+                const std::wstring s = wide(ap_utf8(form.letter(lx, ly))); c.text((x0 + x1 - c.width(s)) / 2, y + unit(9), s, on ? GOLD : 0xFFFFFF);
+            }
+            y += tall + unit(10);
+        }
+    }
+    y += unit(6); std::vector<Word> words; const int lines = std::min(lay_out(c, note, right - m, words), 2);
+    for (Word& x : words) if (x.line < lines) c.text(m + x.x, y + x.line * bh, x.s, 0xFFE29A);
+    c.font(s_fonts.fine);
+    c.text(m, c.h - unit(20) - c.height(), c.fit(form.letters ? L"Cross: pick      Square: delete      Triangle: shift      Circle: done" : L"Type, or Cross for the letters      Up and Down: move      Return: next      Circle or Escape: close", right - m), GREY);
+    return upload(c);
+}
+
 /* At the end of each frame, on the thread that presents. */
 void ap_view_draw(const rsx_overlay_frame* f, void*)
 {
@@ -219,8 +259,9 @@ void ap_view_draw(const rsx_overlay_frame* f, void*)
     static Picture tracker; static uint64_t version; static int turned;
     s_frame++;
     for (size_t i = 0; i < s_retired.size(); ) if (s_retired[i].first <= s_frame) { s_retired[i].second->Release(); s_retired.erase(s_retired.begin() + i); } else i++;
-    const uint64_t now = GetTickCount64(); const bool open = archipelago_tracker_open();
-    std::vector<ApToast> shown;
+    const uint64_t now = GetTickCount64(); const bool page = archipelago_page_open(), open = page || archipelago_tracker_open();     /* either covers the messages */
+    static bool was_page; static std::string note;
+    std::vector<ApToast> shown; ApForm form; std::string line; if (page) { form = ap_page_form(); line = ap_page_note(); }
     {
         std::lock_guard<std::mutex> g(ap_lock()); ApFeed& feed = ap_feed(); static uint64_t held;
         if (open) { if (!held) held = now; }                /* the messages wait behind the tracker, and keep their time */
@@ -233,7 +274,10 @@ void ap_view_draw(const rsx_overlay_frame* f, void*)
             count = 0; retire(tracker, f->frames_in_flight); window[0] = f->width; window[1] = f->height; fonts((int)f->height);
         }
         if (!open) retire(tracker, f->frames_in_flight);
-        else if (!tracker.res || version != feed.version || turned != ap_turned()) { retire(tracker, f->frames_in_flight); version = feed.version; turned = ap_turned(); tracker = board(feed, turned, f->width, f->height); }
+        else if (!tracker.res || page != was_page || version != (page ? form.version : feed.version) || (page ? note != line : turned != ap_turned())) {
+            retire(tracker, f->frames_in_flight); version = page ? form.version : feed.version; turned = ap_turned(); note = line; was_page = page;
+            tracker = page ? login_page(form, line, f->width, f->height) : board(feed, turned, f->width, f->height);
+        }
     }
     /* keep the pictures of the messages that stay, and make those of the new ones */
     Old next[ApFeed::AT_ONCE]; size_t n = 0;

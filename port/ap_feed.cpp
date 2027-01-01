@@ -21,12 +21,12 @@ std::vector<ApPage> ap_pages(const ApTracker& t)
     return p;
 }
 
-void ApFeed::opened() { client = true; refused = greeted = building = too_long = false; part.clear(); status.clear(); version++; }
+void ApFeed::opened(bool is_own) { client = true; own = is_own; refused = greeted = building = too_long = false; part.clear(); status.clear(); version++; }
 void ApFeed::closed()
 {
     if (!client) return;
-    if (greeted) say(std::string(1, AP_TRAP) + "The Sly 4 Client has closed." + (char)AP_PLAIN + " Open and connect it again before you play on.");
-    client = false; part.clear(); status.clear(); version++;
+    if (greeted && !own) say(std::string(1, AP_TRAP) + "The Sly 4 Client has closed." + (char)AP_PLAIN + " Open and connect it again before you play on.");
+    client = own = false; part.clear(); status.clear(); version++;
 }
 void ApFeed::say(const std::string& text)
 {

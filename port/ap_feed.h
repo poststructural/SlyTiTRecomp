@@ -27,12 +27,12 @@ struct ApFeed {
     static constexpr size_t AT_ONCE = 5, WAITING = 15, LINE = 2048;
 
     ApShow show = ApShow::All;
-    bool client = false, refused = false;           /* a client is connected; it speaks another version */
+    bool client = false, refused = false, own = false;  /* a client is connected; it speaks another version; it is the game's own connection */
     std::string status;                             /* its own words on the connection */
     ApTracker tracker; uint64_t version = 1;        /* counts up with every change of what the tracker shows */
     std::vector<ApToast> shown; std::deque<std::string> waiting; size_t skipped = 0;
 
-    void opened();                                  /* a client has come */
+    void opened(bool is_own = false);               /* a client has come */
     void closed();                                  /* it has gone */
     void bytes(const char* p, size_t n);            /* as they arrive, in any pieces */
     void step(uint64_t now);                        /* which messages are on screen now */
