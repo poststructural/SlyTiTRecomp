@@ -2,6 +2,8 @@
 
 - Steadier 60 at 2x and 3x, and whenever Edge Smoothing is SMAA, FXAA or Off. The game no longer copies every
   picture out of the graphics card for a smoothing step it does not use there.
+- The Binocucom now runs at 60. The game itself dropped to 30 whenever it was up. Photo jobs have not been tried with
+  it yet, so please say if something looks wrong there.
 - Less slowdown with ReShade, which RecompLauncher's Looks use.
 - If 60 still drops for longer stretches, please send the newest file from the `logs` folder with your report, and
   say which processor you have and whether you play with a Look or ReShade.
