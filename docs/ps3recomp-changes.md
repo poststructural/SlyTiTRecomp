@@ -119,6 +119,8 @@ Speed, squares and the loading standstill (runs 006 to 010; tests in libs/video/
 - Direct3D 12 engine: the bytecode cache survives damage. Each .dxbc gets a checksum behind it and is compiled again when it does not match (rsx_dxbc_file.h);
   before, a file cut in half ended the process in CreateGraphicsPipelineState. Half an entry at the end of pipelines.bin is taken off. Files of earlier builds still count.
   port/tests/shader_cache_test.cpp.
+- SPU_GROUP_ABOVE_NORMAL=<prefix> (lv2_register.c, Windows): the SPU groups whose name starts with it run one step above normal priority. The port sets it to
+  ApeSpurs_1SPU, the one SPU thread that runs all five sound programs. SPU_GROUP_ABOVE_NORMAL=none, which matches no group, switches it off.
 
 ## Full list as first proposed
 

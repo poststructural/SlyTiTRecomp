@@ -731,7 +731,20 @@ static void* spu_exec_thread_proc(void* arg)
 #endif
     spu_thread_t* t = (spu_thread_t*)arg;
     { const spu_group_t* g = spu_find_group(t->group_id);
-      ps3_thread_name("spu %s:%u", g && g->name[0] ? g->name : "group", t->index); }
+      ps3_thread_name("spu %s:%u", g && g->name[0] ? g->name : "group", t->index);
+#ifdef _WIN32
+      /* SPU_GROUP_ABOVE_NORMAL=<prefix>: the threads of the SPU groups whose
+       * name starts with it run one step above normal, as the PPU threads of
+       * priority < 256 do (sys_ppu_thread.c). For a group that does a title's
+       * sound: each block has to be ready in time, and at normal priority it
+       * waits behind the picture's work once every processor thread is busy. */
+      const char* above = getenv("SPU_GROUP_ABOVE_NORMAL");
+      if (g && above && *above && strncmp(g->name, above, strlen(above)) == 0) {
+          SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+          fprintf(stderr, "[SPU] \"%s\" thread %u runs above normal priority\n", g->name, t->index);
+      }
+#endif
+    }
     spu_lifted_thread_result r;
     spu_lifted_thread_run(t->sctx, &r);
     t->exit_status = r.exit_status;

@@ -171,6 +171,7 @@ int start_up(int argc, char** argv, std::string& elf)
     give(SET_VSYNC, s.on(SET_VSYNC) ? "1" : "0"); give(SET_SOFT_SHADOWS, s.on(SET_SOFT_SHADOWS) ? "1" : "0");
 
     unless_set("PS3_TITLE", "Sly Cooper: Thieves in Time"); unless_set("SPU_INTERP_UNLIFTED", "1"); unless_set("PS3_VERBOSE", "0");
+    unless_set("SPU_GROUP_ABOVE_NORMAL", "ApeSpurs_1SPU");     /* this one SPU thread makes all the sound; late, it crackles */
     unless_set("PS3_QUIT_GRACE_MS", "500");     /* the game never ends by itself when asked to (seven logged runs): 3 s of waiting for nothing */
 
     look_here_start(home, data);
