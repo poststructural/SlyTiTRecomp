@@ -17,6 +17,9 @@ game's code, "measured" means seen in a run.
   hideout and the village. So scenes run at 60 too with this setting, and the uneven switching came from missed deadlines, not from the
   game asking. An earlier version of this file said scenes ask for 30: that was read from this code, not measured. If something does
   ask, the game's own loop at 0x53C770 gives it 30: the 60 setting does not touch the value. Not seen happen.
+- **The Binocucom does ask** (2027-01-02, Austin saw it): it is the object of type 0x1A, and the interval is 2 from the moment it opens until it closes, 30.0 fps
+  with 3.6 threads busy. Since port/binocucom_rate.cpp it runs at 60. Turning there goes by the clock (91 deg in 1.5 s at 30 and at 60); the zoom was 0.95 or
+  1.05 times the angle of view each frame (0x10D258, the rate at 0x1035998), so twice as fast at 60: the rate goes by the step now. SLY4_BINOCUCOM_30=1 leaves the 30.
 - SLY4_FRAME_VBLANKS overrides the least vblanks a frame lasts (1 or 2) for tests.
 
 ## What made frames late, and what was done

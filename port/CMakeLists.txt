@@ -225,6 +225,7 @@ add_executable(${PROJECT_NAME}
     soft_shadows.cpp
     jump_step.cpp
     ship_sway.cpp
+    binocucom_rate.cpp
     coin_home.cpp
     scene_log.cpp
     particle_log.cpp

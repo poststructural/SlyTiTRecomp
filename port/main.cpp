@@ -33,6 +33,7 @@
 #include "camera_step.h"
 #include "jump_step.h"
 #include "ship_sway.h"
+#include "binocucom_rate.h"
 #include "coin_home.h"
 #include "menus.h"
 #include "background.h"
@@ -561,6 +562,7 @@ int main(int argc, char** argv)
     flip_book_install();
     jump_step_install();
     ship_sway_install();
+    binocucom_rate_install();
     coin_home_install();
     scene_log_install();
     particle_log_install();
